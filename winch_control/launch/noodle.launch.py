@@ -8,18 +8,13 @@ from ament_index_python.packages import get_package_share_directory
 
 def generate_launch_description():
 
-
-    joy_node = Node(
-            package='joy',
-            executable='joy_node')
-
-    joy_params = os.path.join(get_package_share_directory('winch_control'),'launch','noodle.config.yaml')
+    teleop_params = os.path.join(get_package_share_directory('winch_control'),'launch','noodle.config.yaml')
 
     teleop_node = Node(
             package='teleop_twist_joy',
             executable='teleop_node',
             name='teleop_node',
-            parameters=[joy_params],
+            parameters=[teleop_params],
             remappings=[('/cmd_vel','/diff_drive_controller/cmd_vel_unstamped')]
          )
 
@@ -30,7 +25,6 @@ def generate_launch_description():
          )
 
     nodes = [
-        joy_node,
         teleop_node,
         winch_control_node
     ]
