@@ -17,6 +17,7 @@ COPY ros_entrypoint.sh .
 
 WORKDIR /colcon_ws
 COPY winch_control src/winch_control
+COPY winch_control_interfaces src/winch_control_interfaces
 
 RUN . /opt/ros/${ROS_DISTRO}/setup.sh && colcon build --symlink-install --event-handlers console_direct+
 

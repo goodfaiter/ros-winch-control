@@ -21,11 +21,11 @@ def generate_launch_description():
             remappings=[('/cmd_vel','/diff_drive_controller/cmd_vel_unstamped')]
          )
 
-    winch_control_node = Node(
-            package='winch_control',
-            executable='winch_control_node',
-            name='winch_control_node'
-         )
+    # winch_control_node = Node(
+    #         package='winch_control',
+    #         executable='winch_control_node',
+    #         name='winch_control_node'
+    #      )
 
     tendon_length_node_1 = Node(
             package='winch_control',
@@ -47,11 +47,20 @@ def generate_launch_description():
             ]
          )
 
+
+    tendon_controller_node = Node(
+            package='winch_control',
+            executable='tendon_controller_node',
+            name='tendon_controller_node'
+         )
+
+
     nodes = [
         teleop_node,
-        winch_control_node,
+        # winch_control_node,
         tendon_length_node_1,
-        tendon_length_node_2 
+        tendon_length_node_2,
+        tendon_controller_node
     ]
 
     return LaunchDescription([

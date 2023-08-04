@@ -25,7 +25,8 @@ setup(
     entry_points={
         'console_scripts': [
             'winch_control_node = winch_control.winch_control_node:main',
-            'tendon_length_node = winch_control.tendon_length_node:main'
+            'tendon_length_node = winch_control.tendon_length_node:main',
+            'tendon_controller_node = winch_control.tendon_controller_node:main'
         ],
     },
 )
