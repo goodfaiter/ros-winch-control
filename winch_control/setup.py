@@ -20,12 +20,12 @@ setup(
     zip_safe=True,
     maintainer='max',
     maintainer_email='polzin.max@gmail.com',
-    description='TODO: Package description',
-    license='TODO: License declaration',
-    tests_require=['pytest'],
+    description='Awesome Noodle robot',
+    license='Max Polzin, CREATE Lab, EPFL',
     entry_points={
         'console_scripts': [
-            'winch_control_node = winch_control.winch_control_node:main'
+            'winch_control_node = winch_control.winch_control_node:main',
+            'tendon_length_node = winch_control.tendon_length_node:main'
         ],
     },
 )

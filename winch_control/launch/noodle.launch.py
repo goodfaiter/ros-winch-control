@@ -24,9 +24,19 @@ def generate_launch_description():
             name='winch_control_node'
          )
 
+    tendon_length_node = Node(
+            package='winch_control',
+            executable='tendon_length_node',
+            name='tendon_length_node'
+         )
+
     nodes = [
         teleop_node,
-        winch_control_node
+        winch_control_node,
+        tendon_length_node
     ]
 
     return LaunchDescription(nodes)
+
+
+
