@@ -4,18 +4,27 @@ from rclpy.node import Node
 from std_msgs.msg import Float32
 
 import yaml
+import math
+
 
 class TendonLengthNode(Node):
 
     def __init__(self):
         super().__init__('tendon_length_node')
         
-        self.file_path = "/colcon_ws/src/winch_control/launch/tendon_length.yaml"
+        self.write_to_file_threshold = 0.02
+
+        self.declare_parameter('file_path', '/tmp/tendon_length.yaml')
+        self.file_path = self.get_parameter('file_path').value
         
-        self.subscription = self.create_subscription(Float32, '/encoder/at_0x42/deg', self.encoder_callback, 10)
-        self.publisher = self.create_publisher(Float32, '/tendon_length', 10)
+        self.declare_parameter('encoder_topic', '/encoder/deg')
+        self.encoder_topic = self.get_parameter('encoder_topic').value
+
+        self.subscription = self.create_subscription(Float32, self.encoder_topic, self.encoder_callback, 1)
+        self.publisher = self.create_publisher(Float32, '~/tendon_length', 5)
 
         self.tendon_length = self.load_tendon_length()
+        self.prev_stored_tendon_length = self.tendon_length
         self.prev_encoder_value = None  
         
 
@@ -23,22 +32,28 @@ class TendonLengthNode(Node):
 
         encoder_value = encoder_msg.data
 
-
         if self.prev_encoder_value is not None:
             encoder_movement = self.calculate_movement(encoder_value, self.prev_encoder_value)
             
             ### TODO: Add more sophisticated tendon length model here
             
-            tendon_multiplier = 0.01
-            self.tendon_length += tendon_multiplier * encoder_movement
+            drum_diameter=0.01
+            drum_circumference=math.pi*drum_diameter
+            
+            delta_tendon = drum_circumference * encoder_movement/360.0
+
+            self.tendon_length += delta_tendon
 
             ### 
 
-            msg_out = Float32()
-            msg_out.data = self.tendon_length
-            self.publisher.publish(msg_out)
 
-            self.update_tendon_length_file()
+            if abs(self.tendon_length - self.prev_stored_tendon_length) > self.write_to_file_threshold:
+                msg_out = Float32()
+                msg_out.data = self.tendon_length
+                self.publisher.publish(msg_out)
+                
+                self.update_tendon_length_file()
+                self.prev_stored_tendon_length = self.tendon_length
 
         self.prev_encoder_value = encoder_value
 
@@ -53,8 +68,6 @@ class TendonLengthNode(Node):
             movement += 360
 
         return movement
-
-
 
 
     def load_tendon_length(self):
