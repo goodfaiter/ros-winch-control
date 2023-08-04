@@ -1,5 +1,6 @@
 import rclpy
 from rclpy.node import Node
+from rclpy.qos import QoSProfile, QoSDurabilityPolicy
 
 from std_msgs.msg import Float32
 
@@ -16,17 +17,27 @@ class TendonLengthNode(Node):
 
         self.declare_parameter('file_path', '/tmp/tendon_length.yaml')
         self.file_path = self.get_parameter('file_path').value
-        
+
         self.declare_parameter('encoder_topic', '/encoder/deg')
         self.encoder_topic = self.get_parameter('encoder_topic').value
 
         self.subscription = self.create_subscription(Float32, self.encoder_topic, self.encoder_callback, 1)
-        self.publisher = self.create_publisher(Float32, '~/tendon_length', 5)
+
+        latching_qos = QoSProfile(depth=1, durability=QoSDurabilityPolicy.TRANSIENT_LOCAL)
+        self.publisher = self.create_publisher(Float32, '~/tendon_length', qos_profile=latching_qos)
 
         self.tendon_length = self.load_tendon_length()
         self.prev_stored_tendon_length = self.tendon_length
         self.prev_encoder_value = None  
         
+        self.publish_tendon_length()
+
+
+    def publish_tendon_length(self):
+        msg_out = Float32()
+        msg_out.data = self.tendon_length
+        self.publisher.publish(msg_out)
+
 
     def encoder_callback(self, encoder_msg):
 
@@ -46,12 +57,8 @@ class TendonLengthNode(Node):
 
             ### 
 
-
             if abs(self.tendon_length - self.prev_stored_tendon_length) > self.write_to_file_threshold:
-                msg_out = Float32()
-                msg_out.data = self.tendon_length
-                self.publisher.publish(msg_out)
-                
+                self.publish_tendon_length()
                 self.update_tendon_length_file()
                 self.prev_stored_tendon_length = self.tendon_length
 
