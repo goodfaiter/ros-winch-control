@@ -3,8 +3,6 @@ import rclpy
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.callback_groups import ReentrantCallbackGroup
 
-from rclpy.qos import QoSProfile, DurabilityPolicy
-
 from rclpy.action import ActionServer
 
 from rclpy.node import Node
@@ -21,7 +19,6 @@ class Tendon():
         self.error = None
 
 
-
 class TendonControlNode(Node):
 
     def __init__(self):
@@ -30,40 +27,26 @@ class TendonControlNode(Node):
         client_cb_group = ReentrantCallbackGroup()
         timer_cb_group = client_cb_group
 
-
-        latching_qos = QoSProfile(depth=1,durability=DurabilityPolicy.TRANSIENT_LOCAL)
- 
-
-        self.create_subscription(Float32, '/tendon_length_node_1/tendon_length', self.tendon_length1_callback, qos_profile=latching_qos)
-        self.create_subscription(Float32, '/tendon_length_node_2/tendon_length', self.tendon_length2_callback, qos_profile=latching_qos)
+        self.create_subscription(Float32, '/tendon_length_node_1/tendon_length', self.tendon_length1_callback, 3)
+        self.create_subscription(Float32, '/tendon_length_node_2/tendon_length', self.tendon_length2_callback, 3)
 
         self.command_publisher = self.create_publisher(Float64MultiArray, '/joint_group_velocity_controller/commands', 1)
 
         self.tendons = [Tendon(), Tendon()]
 
-        self.action_server = ActionServer(
-            self,
-            ControlTendonLength,
-            '/set_tendon_length',
-            execute_callback=self.execute_callback,
-            callback_group=client_cb_group
-        )
-        self.goal_tolerance = 0.5 # todo put in action
+        self.action_server = ActionServer(self,ControlTendonLength,'/set_tendon_length',execute_callback=self.execute_callback,callback_group=client_cb_group)
 
+        self.goal_tolerance = 0.08 # todo put in action
         self.p_gain = 1.0
         self.timer = self.create_timer(0.1, self.controller_callback, callback_group=timer_cb_group)
 
 
-
-
     def tendon_length1_callback(self, msg):
         self.tendons[0].current_length = msg.data
-        self.get_logger().info(f"tendon 1 received")
 
 
     def tendon_length2_callback(self, msg):
         self.tendons[1].current_length = msg.data
-        self.get_logger().info(f"tendon 2 received")
 
 
     def calculate_errors(self):
@@ -87,14 +70,14 @@ class TendonControlNode(Node):
 
 
     def execute_callback(self, goal_handle):
-        
+      
         self.tendons[0].desired_length = goal_handle.request.tendon1_desired_length
         self.tendons[1].desired_length = goal_handle.request.tendon2_desired_length
 
+        result = ControlTendonLength.Result()
 
         if not self.calculate_errors():
             goal_handle.aborted()
-            
         else:
             while not self.is_close_to_setpoint():           
                 feedback_msg = ControlTendonLength.Feedback()
@@ -105,9 +88,12 @@ class TendonControlNode(Node):
 
                 time.sleep(1.0)
 
+            result.tendon1_target_length = self.tendons[0].current_length
+            result.tendon2_target_length = self.tendons[1].current_length
+
             goal_handle.succeed()
 
-        return ControlTendonLength.Result()
+        return result
 
 
 
