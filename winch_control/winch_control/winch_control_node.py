@@ -54,7 +54,6 @@ class MinimalSubscriber(Node):
         goal_msg = ControlTendonLength.Goal()
         goal_msg.tendon1_desired_length = tendon1_length
         goal_msg.tendon2_desired_length = tendon2_length
-        goal_msg.tolerance = 0.1
 
         self.get_logger().info('Sending goal request...')
 
