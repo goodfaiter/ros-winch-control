@@ -1,9 +1,11 @@
+import threading
 import rclpy
 
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.callback_groups import ReentrantCallbackGroup
 
 from rclpy.action import ActionServer
+from rclpy.action import ActionServer, CancelResponse, GoalResponse
 
 from rclpy.node import Node
 from std_msgs.msg import Float32, Float64MultiArray
@@ -24,9 +26,6 @@ class TendonControlNode(Node):
     def __init__(self):
         super().__init__('tendon_control_node')
 
-        client_cb_group = ReentrantCallbackGroup()
-        timer_cb_group = client_cb_group
-
         self.create_subscription(Float32, '/tendon_length_node_1/tendon_length', self.tendon_length1_callback, 3)
         self.create_subscription(Float32, '/tendon_length_node_2/tendon_length', self.tendon_length2_callback, 3)
 
@@ -34,64 +33,116 @@ class TendonControlNode(Node):
 
         self.tendons = [Tendon(), Tendon()]
 
-        self.action_server = ActionServer(self,ControlTendonLength,'/set_tendon_length',execute_callback=self.execute_callback,callback_group=client_cb_group)
+        self._goal_handle = None
+        self._goal_lock = threading.Lock()
+        self._action_server = ActionServer(
+            self,
+            ControlTendonLength,
+            '/set_tendon_length',
+            execute_callback=self.execute_callback,
+            goal_callback=self.goal_callback,
+            handle_accepted_callback=self.handle_accepted_callback,
+            callback_group=ReentrantCallbackGroup())
 
-        self.goal_tolerance = 0.08 # todo put in action
-        self.p_gain = 1.0
-        self.timer = self.create_timer(0.1, self.controller_callback, callback_group=timer_cb_group)
+        # self.timer = self.create_timer(0.1, self.controller_callback, callback_group=ReentrantCallbackGroup())
+    
+        self.create_subscription(Float64MultiArray, '/set_tendon_length/manual', self.set_tendon_length_manual_callback, 3)
+
+
+    def destroy(self):
+        self._action_server.destroy()
+        super().destroy_node()
+
+
+    def set_tendon_length_manual_callback(self, msg):
+        if self._goal_handle is not None and self._goal_handle.is_active:
+            self._goal_handle.abort()
+
+        self.command_publisher.publish(msg)
 
 
     def tendon_length1_callback(self, msg):
         self.tendons[0].current_length = msg.data
 
-
     def tendon_length2_callback(self, msg):
         self.tendons[1].current_length = msg.data
 
 
-    def calculate_errors(self):
+    def update_errors(self):
         for tendon in self.tendons:
-            if tendon.desired_length is not None and tendon.current_length is not None:
-                tendon.error =  tendon.current_length - tendon.desired_length
-            else: 
-                return False
-        return True
+            tendon.error =  tendon.current_length - tendon.desired_length
+            
+    def is_close_to_setpoint(self, tolerance):
+        return all(abs(tendon.error) < tolerance for tendon in self.tendons)
 
 
-    def controller_callback(self):
-        if self.calculate_errors():
-            command_msg = Float64MultiArray()
-            command_msg.data = [tendon.error * self.p_gain for tendon in self.tendons]           
-            self.command_publisher.publish(command_msg)
+    # def controller_callback(self):
+    #     if self.update_errors():
+    #         command_msg = Float64MultiArray()
+    #         command_msg.data = [tendon.error * self.p_gain for tendon in self.tendons]           
+    #         self.command_publisher.publish(command_msg)
 
 
-    def is_close_to_setpoint(self):
-        return abs(self.tendons[0].error) < self.goal_tolerance and abs(self.tendons[1].error) < self.goal_tolerance
+    def goal_callback(self, goal_request):
+        """Accept or reject a client request to begin an action."""
+        self.get_logger().info('Received goal request')
+        if self.tendons[0].current_length is None or self.tendons[1].current_length is None:
+            return GoalResponse.REJECTED
+        else:
+            return GoalResponse.ACCEPT
 
 
+    def handle_accepted_callback(self, goal_handle):
+        with self._goal_lock:
+            # This server only allows one goal at a time
+            if self._goal_handle is not None and self._goal_handle.is_active:
+                self.get_logger().info('Aborting previous goal')
+                # Abort the existing goal
+                self._goal_handle.abort()
+            self._goal_handle = goal_handle
+
+        goal_handle.execute()
+
+ 
     def execute_callback(self, goal_handle):
-      
-        self.tendons[0].desired_length = goal_handle.request.tendon1_desired_length
-        self.tendons[1].desired_length = goal_handle.request.tendon2_desired_length
-
         result = ControlTendonLength.Result()
 
-        if not self.calculate_errors():
-            goal_handle.aborted()
-        else:
-            while not self.is_close_to_setpoint():           
-                feedback_msg = ControlTendonLength.Feedback()
+        self.tendons[0].desired_length = goal_handle.request.tendon1_desired_length
+        self.tendons[1].desired_length = goal_handle.request.tendon2_desired_length
+        tolerance = goal_handle.request.tolerance
 
-                feedback_msg.tendon1_error = self.tendons[0].error
-                feedback_msg.tendon2_error = self.tendons[1].error
-                goal_handle.publish_feedback(feedback_msg)
+        self.update_errors()
 
-                time.sleep(1.0)
+        while not self.is_close_to_setpoint(tolerance):
+            if not goal_handle.is_active:
+                self.get_logger().info('Goal aborted')
+                return result
+
+            if goal_handle.is_cancel_requested:
+                goal_handle.canceled()
+                self.get_logger().info('Goal canceled')
+                return result
+            
+            self.update_errors()
+
+            p_gain = 1.0
+            command_msg = Float64MultiArray(data=[tendon.error * p_gain for tendon in self.tendons])
+            self.command_publisher.publish(command_msg)
+
+            feedback_msg = ControlTendonLength.Feedback()
+            feedback_msg.tendon1_error = self.tendons[0].error
+            feedback_msg.tendon2_error = self.tendons[1].error
+            goal_handle.publish_feedback(feedback_msg)
 
             result.tendon1_target_length = self.tendons[0].current_length
             result.tendon2_target_length = self.tendons[1].current_length
+            
+            time.sleep(0.1)
 
-            goal_handle.succeed()
+        command_msg = Float64MultiArray(data=[0.0, 0.0])
+        self.command_publisher.publish(command_msg)
+
+        goal_handle.succeed()
 
         return result
 
@@ -103,15 +154,9 @@ def main(args=None):
     tendon_control_node = TendonControlNode()
 
     executor = MultiThreadedExecutor()
-    executor.add_node(tendon_control_node)
+    rclpy.spin(tendon_control_node, executor=executor)
 
-    try:
-        tendon_control_node.get_logger().info('Beginning client, shut down with CTRL-C')
-        executor.spin()
-    except KeyboardInterrupt:
-        tendon_control_node.get_logger().info('Keyboard interrupt, shutting down.\n')
-
-    tendon_control_node.destroy_node()
+    tendon_control_node.destroy()
 
     rclpy.shutdown()
 
