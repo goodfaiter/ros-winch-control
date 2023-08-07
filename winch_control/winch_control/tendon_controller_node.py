@@ -85,9 +85,9 @@ class TendonControlNode(Node):
 
     def goal_callback(self, goal_request):
         """Accept or reject a client request to begin an action."""
-        self.get_logger().info('Received goal request')
+        # self.get_logger().info('Received goal request')
         if self.tendons[0].current_length is None or self.tendons[1].current_length is None:
-            return GoalResponse.REJECTED
+            return GoalResponse.REJECT
         else:
             return GoalResponse.ACCEPT
 
@@ -96,8 +96,7 @@ class TendonControlNode(Node):
         with self._goal_lock:
             # This server only allows one goal at a time
             if self._goal_handle is not None and self._goal_handle.is_active:
-                self.get_logger().info('Aborting previous goal')
-                # Abort the existing goal
+                # self.get_logger().info('Aborting previous goal')
                 self._goal_handle.abort()
             self._goal_handle = goal_handle
 
@@ -111,19 +110,20 @@ class TendonControlNode(Node):
         self.tendons[1].desired_length = goal_handle.request.tendon2_desired_length
         tolerance = goal_handle.request.tolerance
 
-        self.update_errors()
-
-        while not self.is_close_to_setpoint(tolerance):
+        while rclpy.ok(): 
             if not goal_handle.is_active:
-                self.get_logger().info('Goal aborted')
+                # self.get_logger().info('Goal aborted')
                 return result
 
             if goal_handle.is_cancel_requested:
                 goal_handle.canceled()
-                self.get_logger().info('Goal canceled')
+                # self.get_logger().info('Goal canceled')
                 return result
             
             self.update_errors()
+
+            result.tendon1_target_length = self.tendons[0].current_length
+            result.tendon2_target_length = self.tendons[1].current_length
 
             p_gain = 10.0
             command_msg = Float64MultiArray(data=[tendon.error * p_gain for tendon in self.tendons])
@@ -134,15 +134,17 @@ class TendonControlNode(Node):
             feedback_msg.tendon2_error = self.tendons[1].error
             goal_handle.publish_feedback(feedback_msg)
 
-            result.tendon1_target_length = self.tendons[0].current_length
-            result.tendon2_target_length = self.tendons[1].current_length
-            
+            if self.is_close_to_setpoint(tolerance):
+                break
+
             time.sleep(0.1)
+
 
         command_msg = Float64MultiArray(data=[0.0, 0.0])
         self.command_publisher.publish(command_msg)
 
-        goal_handle.succeed()
+        if goal_handle.is_active:
+            goal_handle.succeed()
 
         return result
 
