@@ -125,7 +125,7 @@ class TendonControlNode(Node):
             
             self.update_errors()
 
-            p_gain = 1.0
+            p_gain = 10.0
             command_msg = Float64MultiArray(data=[tendon.error * p_gain for tendon in self.tendons])
             self.command_publisher.publish(command_msg)
 

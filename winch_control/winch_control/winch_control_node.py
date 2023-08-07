@@ -20,6 +20,7 @@ class MinimalSubscriber(Node):
         self._action_client = ActionClient(self, ControlTendonLength, '/set_tendon_length')
         self.get_logger().info('Waiting for action server...')
         self._action_client.wait_for_server()
+        self.get_logger().info('Action server found.')
 
 
 
@@ -33,21 +34,21 @@ class MinimalSubscriber(Node):
         self.get_logger().info('Goal accepted :)')
 
         self._get_result_future = goal_handle.get_result_async()
-        # self._get_result_future.add_done_callback(self.get_result_callback)
+        self._get_result_future.add_done_callback(self.get_result_callback)
 
     def feedback_callback(self, feedback):
-        self.get_logger().info('Received feedback: {0}'.format(feedback.feedback.tendon1_error))
+        self.get_logger().info(f"Received feedback: {feedback.feedback.tendon1_error}, {feedback.feedback.tendon2_error}")
 
-    # def get_result_callback(self, future):
-    #     result = future.result().result
-    #     status = future.result().status
-    #     if status == GoalStatus.STATUS_SUCCEEDED:
-    #         self.get_logger().info('Goal succeeded! Result: {0}'.format(result.tendon1_target_length))
-    #     else:
-    #         self.get_logger().info('Goal failed with status: {0}'.format(status))
 
-    #     # Shutdown after receiving a result
-    #     rclpy.shutdown()
+
+    def get_result_callback(self, future):
+        result = future.result().result
+        status = future.result().status
+        if status == GoalStatus.STATUS_SUCCEEDED:
+            self.get_logger().info(f"Goal length: {result.tendon1_target_length}, {result.tendon2_target_length}")
+        else:
+            self.get_logger().info('Goal failed with status: {0}'.format(status))
+
 
     def send_goal(self, tendon1_length, tendon2_length):
 
@@ -64,7 +65,7 @@ class MinimalSubscriber(Node):
 
 
     def listener_callback(self, msg_in):
-        L1=5
+        L1=4
         X=0
         Δ=2
 
