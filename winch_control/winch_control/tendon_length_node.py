@@ -24,7 +24,7 @@ class TendonLengthNode(Node):
         self.timer = self.create_timer(0.1, self.timer_callback)
         self.timer_counter = 0
 
-        self.tendon_length = self.load_tendon_length()
+        self.tendon_length = self.load_tendon_length_from_file()
         self.prev_encoder_value = None  
         
         self.publish_tendon_length()
@@ -36,7 +36,7 @@ class TendonLengthNode(Node):
         self.timer_counter += 1
 
         if self.timer_counter == 10:
-            self.update_tendon_length_file()
+            self.write_tendon_length_to_file()
             self.timer_counter = 0
 
 
@@ -79,18 +79,18 @@ class TendonLengthNode(Node):
         return movement
 
 
-    def load_tendon_length(self):
+    def load_tendon_length_from_file(self):
         try:
             with open(self.file_path, 'r') as file:
                 data = yaml.safe_load(file)
                 if 'tendon_length' in data:
                     return data['tendon_length']
-        except (FileNotFoundError, yaml.YAMLError):
+        except (FileNotFoundError, yaml.YAMLError, TypeError):
             pass
         return 0.0  # Default value if file doesn't exist or is invalid
 
 
-    def update_tendon_length_file(self):
+    def write_tendon_length_to_file(self):
         data = {'tendon_length': self.tendon_length}
         with open(self.file_path, 'w') as file:
             yaml.dump(data, file)
