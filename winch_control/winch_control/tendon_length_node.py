@@ -20,7 +20,7 @@ class TendonLengthNode(Node):
 
         self.srv = self.create_service(Trigger, '~/reset', self.reset_callback)
 
-        self.subscription = self.create_subscription(Float32, self.encoder_topic, self.encoder_callback, 1)
+        self.subscription = self.create_subscription(Float32, self.encoder_topic, self.encoder_callback, 20)
 
         self.publisher = self.create_publisher(Float32, '~/tendon_length', 5)
 
