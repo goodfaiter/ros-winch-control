@@ -45,19 +45,26 @@ class MinimalSubscriber(Node):
         #     self.get_logger().info('Goal failed with status: {0}'.format(status))
 
 
-    def send_goal(self, tendon1_length, tendon2_length):
+    def send_goal(self, morphing):
 
-        sequence = {
-            "tendon1_length": [0.2, 0.4], 
-            "tendon2_length": [0.2, 0.4]
-        }
+        if morphing == "fold":
+            sequence = {
+                "tendon1_length": [0.2, 0.4], 
+                "tendon2_length": [0.2, 0.4]
+            }
+        elif morphing == "unfold":
+            sequence = {
+                "tendon1_length": [0.3], 
+                "tendon2_length": [0.3]
+            }
 
-        goal_msg = ControlTendonLength.Goal()
-        goal_msg.tendon1_lengths = sequence["tendon1_length"]
-        goal_msg.tendon2_lengths = sequence["tendon2_length"]
+        if morphing == "fold" or morphing == "unfold":
+            goal_msg = ControlTendonLength.Goal()
+            goal_msg.tendon1_lengths = sequence["tendon1_length"]
+            goal_msg.tendon2_lengths = sequence["tendon2_length"]
 
-        self._send_goal_future = self._action_client.send_goal_async(goal_msg, feedback_callback=self.feedback_callback)
-        self._send_goal_future.add_done_callback(self.goal_response_callback)
+            self._send_goal_future = self._action_client.send_goal_async(goal_msg, feedback_callback=self.feedback_callback)
+            self._send_goal_future.add_done_callback(self.goal_response_callback)
 
 
     def listener_callback(self, msg_in):
@@ -67,9 +74,9 @@ class MinimalSubscriber(Node):
 
         if msg_in.buttons[L1]: 
             if msg_in.buttons[X]: 
-                self.send_goal(0.1, 0.3)
+                self.send_goal("fold")
             elif msg_in.buttons[Δ]: 
-                self.send_goal(0.3, 0.1)
+                self.send_goal("unfold")
 
         else:
             cmd_1_close = -1.0
