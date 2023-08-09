@@ -48,8 +48,8 @@ class MinimalSubscriber(Node):
     def send_goal(self, tendon1_length, tendon2_length):
 
         sequence = {
-            "tendon1_length": [0.1, 0.0, 0.2, 0.0], 
-            "tendon2_length": [0.3, 0.0, -0.3, 0.0]
+            "tendon1_length": [0.2, 0.4], 
+            "tendon2_length": [0.2, 0.4]
         }
 
         goal_msg = ControlTendonLength.Goal()

@@ -36,6 +36,7 @@ class TendonLengthNode(Node):
     def reset_callback(self, request, response):
         self.get_logger().info(f"Reset tendon length from {self.tendon_length}")
         self.tendon_length = 0.0
+        response.success=True
         return response
     
 
@@ -69,7 +70,7 @@ class TendonLengthNode(Node):
             
             delta_tendon = drum_circumference * encoder_movement/360.0
 
-            self.tendon_length += delta_tendon
+            self.tendon_length -= delta_tendon
 
             ### 
 

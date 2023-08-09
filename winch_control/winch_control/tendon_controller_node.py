@@ -70,7 +70,7 @@ class TendonControlNode(Node):
 
     def update_errors(self):
         for tendon in self.tendons:
-            tendon.error =  tendon.current_length - tendon.desired_length 
+            tendon.error =  tendon.desired_length - tendon.current_length 
             
     def is_close_to_setpoint(self, tolerance):
         return all(abs(tendon.error) < tolerance for tendon in self.tendons)
@@ -107,8 +107,8 @@ class TendonControlNode(Node):
         result = ControlTendonLength.Result()
 
         for index, (desired_tendon1_length, desired_tendon2_length) in enumerate(zip(goal_handle.request.tendon1_lengths,goal_handle.request.tendon2_lengths)):
-            self.tendons[0].desired_length = desired_tendon1_length
-            self.tendons[1].desired_length = desired_tendon2_length
+            self.tendons[0].desired_length = desired_tendon1_length if desired_tendon1_length > 0.0 else 0.0
+            self.tendons[1].desired_length = desired_tendon2_length if desired_tendon2_length > 0.0 else 0.0
             tolerance = goal_handle.request.tolerance
 
             while rclpy.ok(): 
