@@ -106,39 +106,38 @@ class TendonControlNode(Node):
     def execute_callback(self, goal_handle):
         result = ControlTendonLength.Result()
 
-        self.tendons[0].desired_length = goal_handle.request.tendon1_desired_length
-        self.tendons[1].desired_length = goal_handle.request.tendon2_desired_length
-        tolerance = goal_handle.request.tolerance
+        for index, (desired_tendon1_length, desired_tendon2_length) in enumerate(zip(goal_handle.request.tendon1_lengths,goal_handle.request.tendon2_lengths)):
+            self.tendons[0].desired_length = desired_tendon1_length
+            self.tendons[1].desired_length = desired_tendon2_length
+            tolerance = goal_handle.request.tolerance
 
-        while rclpy.ok(): 
-            if not goal_handle.is_active:
-                # self.get_logger().info('Goal aborted')
-                return result
+            while rclpy.ok(): 
+                if not goal_handle.is_active:
+                    # self.get_logger().info('Goal aborted')
+                    return result
 
-            if goal_handle.is_cancel_requested:
-                goal_handle.canceled()
-                # self.get_logger().info('Goal canceled')
-                return result
-            
-            self.update_errors()
+                if goal_handle.is_cancel_requested:
+                    goal_handle.canceled()
+                    # self.get_logger().info('Goal canceled')
+                    return result
+                
+                self.update_errors()
 
-            result.tendon1_target_length = self.tendons[0].current_length
-            result.tendon2_target_length = self.tendons[1].current_length
+                result.tendon1_target_length = self.tendons[0].current_length
+                result.tendon2_target_length = self.tendons[1].current_length
 
-            p_gain = 10.0
-            command_msg = Float64MultiArray(data=[tendon.error * p_gain for tendon in self.tendons])
-            self.command_publisher.publish(command_msg)
+                p_gain = 10.0
+                command_msg = Float64MultiArray(data=[tendon.error * p_gain for tendon in self.tendons])
+                self.command_publisher.publish(command_msg)
+
+                if self.is_close_to_setpoint(tolerance):
+                    break
+
+                time.sleep(0.1)
 
             feedback_msg = ControlTendonLength.Feedback()
-            feedback_msg.tendon1_error = self.tendons[0].error
-            feedback_msg.tendon2_error = self.tendons[1].error
+            feedback_msg.progress = (index+1)/len(goal_handle.request.tendon1_lenghts)
             goal_handle.publish_feedback(feedback_msg)
-
-            if self.is_close_to_setpoint(tolerance):
-                break
-
-            time.sleep(0.1)
-
 
         command_msg = Float64MultiArray(data=[0.0, 0.0])
         self.command_publisher.publish(command_msg)

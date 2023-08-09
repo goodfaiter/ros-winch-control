@@ -8,8 +8,8 @@ from ament_index_python.packages import get_package_share_directory
 
 def generate_launch_description():
 
-    tendon1_file_path_arg = DeclareLaunchArgument('tendon1_file_path', default_value='/colcon_ws/src/winch_control/config/tmp/tendon1_length.yaml')
-    tendon2_file_path_arg = DeclareLaunchArgument('tendon2_file_path', default_value='/colcon_ws/src/winch_control/config/tmp/tendon2_length.yaml')
+    tendon1_file_path_arg = DeclareLaunchArgument('tendon1_file_path', default_value='/tmp/tendon1_length.yaml')
+    tendon2_file_path_arg = DeclareLaunchArgument('tendon2_file_path', default_value='/tmp/tendon2_length.yaml')
 
     teleop_params = os.path.join(get_package_share_directory('winch_control'),'config','noodle.config.yaml')
 

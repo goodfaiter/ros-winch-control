@@ -2,6 +2,7 @@ import rclpy
 from rclpy.node import Node
 
 from std_msgs.msg import Float32
+from std_srvs.srv import Trigger
 
 import yaml
 import math
@@ -17,6 +18,8 @@ class TendonLengthNode(Node):
         self.declare_parameter('encoder_topic', '/encoder/deg')
         self.encoder_topic = self.get_parameter('encoder_topic').value
 
+        self.srv = self.create_service(Trigger, '~/reset', self.reset_callback)
+
         self.subscription = self.create_subscription(Float32, self.encoder_topic, self.encoder_callback, 1)
 
         self.publisher = self.create_publisher(Float32, '~/tendon_length', 5)
@@ -29,6 +32,12 @@ class TendonLengthNode(Node):
         
         self.publish_tendon_length()
 
+
+    def reset_callback(self, request, response):
+        self.get_logger().info(f"Reset tendon length from {self.tendon_length}")
+        self.tendon_length = 0.0
+        return response
+    
 
     def timer_callback(self):
         self.publish_tendon_length()

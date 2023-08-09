@@ -1,6 +1,6 @@
 # Request
-float32 tendon1_desired_length
-float32 tendon2_desired_length
+float32[] tendon1_lengths
+float32[] tendon2_lengths
 float32 tolerance 0.05
 ---
 # Result
@@ -8,5 +8,4 @@ float32 tendon1_target_length
 float32 tendon2_target_length
 ---
 # Feedback
-float32 tendon1_error
-float32 tendon2_error
+float32 progress

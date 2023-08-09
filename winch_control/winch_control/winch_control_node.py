@@ -32,9 +32,8 @@ class MinimalSubscriber(Node):
         self._get_result_future.add_done_callback(self.get_result_callback)
 
 
-    # def feedback_callback(self, feedback):
-    #     self.get_logger().info(f"Received feedback: {feedback.feedback.tendon1_error}, {feedback.feedback.tendon2_error}")
-
+    def feedback_callback(self, feedback):
+        self.get_logger().info(f"Morphing: {feedback.feedback.progress}%")
 
 
     def get_result_callback(self, future):
@@ -48,11 +47,13 @@ class MinimalSubscriber(Node):
 
     def send_goal(self, tendon1_length, tendon2_length):
 
-        goal_msg = ControlTendonLength.Goal()
-        goal_msg.tendon1_desired_length = tendon1_length
-        goal_msg.tendon2_desired_length = tendon2_length
+        sequence = [(0.1, 0.0), (0.3, 0.0)]
 
-        # self._send_goal_future = self._action_client.send_goal_async(goal_msg, feedback_callback=self.feedback_callback)
+        goal_msg = ControlTendonLength.Goal()
+        goal_msg.tendon1_desired_length = sequence[0]
+        goal_msg.tendon2_desired_length = sequence[1]
+
+        self._send_goal_future.add_done_caction_client.send_goal_async(goal_msg, feedback_callback=self.feedback_callback)
         self._send_goal_future = self._action_client.send_goal_async(goal_msg)
         self._send_goal_future.add_done_callback(self.goal_response_callback)
 
