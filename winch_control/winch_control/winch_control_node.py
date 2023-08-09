@@ -47,16 +47,17 @@ class MinimalSubscriber(Node):
 
     def send_goal(self, tendon1_length, tendon2_length):
 
-        sequence = [(0.1, 0.0), (0.3, 0.0)]
+        sequence = {
+            "tendon1_length": [0.1, 0.0, 0.2, 0.0], 
+            "tendon2_length": [0.3, 0.0, -0.3, 0.0]
+        }
 
         goal_msg = ControlTendonLength.Goal()
-        goal_msg.tendon1_desired_length = sequence[0]
-        goal_msg.tendon2_desired_length = sequence[1]
+        goal_msg.tendon1_lengths = sequence["tendon1_length"]
+        goal_msg.tendon2_lengths = sequence["tendon2_length"]
 
-        self._send_goal_future.add_done_caction_client.send_goal_async(goal_msg, feedback_callback=self.feedback_callback)
-        self._send_goal_future = self._action_client.send_goal_async(goal_msg)
+        self._send_goal_future = self._action_client.send_goal_async(goal_msg, feedback_callback=self.feedback_callback)
         self._send_goal_future.add_done_callback(self.goal_response_callback)
-
 
 
     def listener_callback(self, msg_in):

@@ -1,7 +1,7 @@
 # Request
 float32[] tendon1_lengths
 float32[] tendon2_lengths
-float32 tolerance 0.05
+float32 tolerance 0.01
 ---
 # Result
 float32 tendon1_target_length

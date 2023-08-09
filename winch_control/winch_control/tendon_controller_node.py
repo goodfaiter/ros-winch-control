@@ -70,7 +70,7 @@ class TendonControlNode(Node):
 
     def update_errors(self):
         for tendon in self.tendons:
-            tendon.error =  tendon.current_length - tendon.desired_length
+            tendon.error =  tendon.current_length - tendon.desired_length 
             
     def is_close_to_setpoint(self, tolerance):
         return all(abs(tendon.error) < tolerance for tendon in self.tendons)
@@ -126,7 +126,7 @@ class TendonControlNode(Node):
                 result.tendon1_target_length = self.tendons[0].current_length
                 result.tendon2_target_length = self.tendons[1].current_length
 
-                p_gain = 10.0
+                p_gain = 25.0
                 command_msg = Float64MultiArray(data=[tendon.error * p_gain for tendon in self.tendons])
                 self.command_publisher.publish(command_msg)
 
@@ -136,7 +136,7 @@ class TendonControlNode(Node):
                 time.sleep(0.1)
 
             feedback_msg = ControlTendonLength.Feedback()
-            feedback_msg.progress = (index+1)/len(goal_handle.request.tendon1_lenghts)
+            feedback_msg.progress = (index+1)/len(goal_handle.request.tendon1_lengths)*100.0
             goal_handle.publish_feedback(feedback_msg)
 
         command_msg = Float64MultiArray(data=[0.0, 0.0])
