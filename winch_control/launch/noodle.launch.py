@@ -18,7 +18,6 @@ def generate_launch_description():
             executable='teleop_node',
             name='teleop_node',
             parameters=[teleop_params],
-            remappings=[('/cmd_vel','/diff_drive_controller/cmd_vel_unstamped')]
          )
 
     winch_control_node = Node(
