@@ -3,6 +3,7 @@ from rclpy.node import Node
 
 from std_msgs.msg import Float32
 from std_srvs.srv import Trigger
+from winch_control_interfaces.srv import SetFloat32
 
 import yaml
 import math
@@ -18,7 +19,8 @@ class TendonLengthNode(Node):
         self.declare_parameter('encoder_topic', '/encoder/deg')
         self.encoder_topic = self.get_parameter('encoder_topic').value
 
-        self.srv = self.create_service(Trigger, '~/reset', self.reset_callback)
+        self.reset_srv = self.create_service(Trigger, '~/reset', self.reset_callback)
+        self.set_length_srv = self.create_service(SetFloat32, '~/set_length', self.set_length_callback)
 
         self.subscription = self.create_subscription(Float32, self.encoder_topic, self.encoder_callback, 20)
 
@@ -31,6 +33,12 @@ class TendonLengthNode(Node):
         self.prev_encoder_value = None  
         
         self.publish_tendon_length()
+
+
+    def set_length_callback(self, request, response):
+        self.tendon_length = request.data
+        response.success=True
+        return response
 
 
     def reset_callback(self, request, response):
