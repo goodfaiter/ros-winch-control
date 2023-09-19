@@ -29,6 +29,8 @@ class TendonControlNode(Node):
         self.create_subscription(Float32, '/tendon_length_node_1/tendon_length', self.tendon_length1_callback, 3)
         self.create_subscription(Float32, '/tendon_length_node_2/tendon_length', self.tendon_length2_callback, 3)
 
+        self.tendon1_motor_channel = 1
+        self.tendon2_motor_channel = 0
         self.command_publisher = self.create_publisher(Float64MultiArray, '/joint_group_velocity_controller/commands', 1)
 
         self.tendons = [Tendon(), Tendon()]
@@ -62,10 +64,10 @@ class TendonControlNode(Node):
 
 
     def tendon_length1_callback(self, msg):
-        self.tendons[0].current_length = msg.data
+        self.tendons[self.tendon1_motor_channel].current_length = msg.data
 
     def tendon_length2_callback(self, msg):
-        self.tendons[1].current_length = msg.data
+        self.tendons[self.tendon2_motor_channel].current_length = msg.data
 
 
     def update_errors(self):
@@ -86,7 +88,7 @@ class TendonControlNode(Node):
     def goal_callback(self, goal_request):
         """Accept or reject a client request to begin an action."""
         # self.get_logger().info('Received goal request')
-        if self.tendons[0].current_length is None or self.tendons[1].current_length is None:
+        if self.tendons[self.tendon1_motor_channel].current_length is None or self.tendons[self.tendon2_motor_channel].current_length is None:
             return GoalResponse.REJECT
         else:
             return GoalResponse.ACCEPT
@@ -107,8 +109,8 @@ class TendonControlNode(Node):
         result = ControlTendonLength.Result()
 
         for index, (desired_tendon1_length, desired_tendon2_length) in enumerate(zip(goal_handle.request.tendon1_lengths,goal_handle.request.tendon2_lengths)):
-            self.tendons[0].desired_length = desired_tendon1_length if desired_tendon1_length > 0.0 else 0.0
-            self.tendons[1].desired_length = desired_tendon2_length if desired_tendon2_length > 0.0 else 0.0
+            self.tendons[self.tendon1_motor_channel].desired_length = desired_tendon1_length if desired_tendon1_length > 0.0 else 0.0
+            self.tendons[self.tendon2_motor_channel].desired_length = desired_tendon2_length if desired_tendon2_length > 0.0 else 0.0
             tolerance = goal_handle.request.tolerance
 
             while rclpy.ok(): 
@@ -123,8 +125,8 @@ class TendonControlNode(Node):
                 
                 self.update_errors()
 
-                result.tendon1_target_length = self.tendons[0].current_length
-                result.tendon2_target_length = self.tendons[1].current_length
+                result.tendon1_target_length = self.tendons[self.tendon1_motor_channel].current_length
+                result.tendon2_target_length = self.tendons[self.tendon2_motor_channel].current_length
 
                 p_gain = 25.0
                 command_msg = Float64MultiArray(data=[tendon.error * p_gain for tendon in self.tendons])

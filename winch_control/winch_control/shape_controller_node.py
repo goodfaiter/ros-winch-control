@@ -49,19 +49,19 @@ class MinimalSubscriber(Node):
 
         if morphing == "fold":
             sequence = {
-                "tendon1_length": [2.0], 
-                "tendon2_length": [2.0]
+                "tendon1_lengths": [1.9, 2.0, 1.9], 
+                "tendon2_lengths": [2.1, 2.1, 2.1]
             }
         elif morphing == "unfold":
             sequence = {
-                "tendon1_length": [2.4], 
-                "tendon2_length": [2.4]
+                "tendon1_lengths": [2.1], 
+                "tendon2_lengths": [2.3]
             }
 
         if morphing == "fold" or morphing == "unfold":
             goal_msg = ControlTendonLength.Goal()
-            goal_msg.tendon1_lengths = sequence["tendon1_length"]
-            goal_msg.tendon2_lengths = sequence["tendon2_length"]
+            goal_msg.tendon1_lengths = sequence["tendon1_lengths"]
+            goal_msg.tendon2_lengths = sequence["tendon2_lengths"]
 
             self._send_goal_future = self._action_client.send_goal_async(goal_msg, feedback_callback=self.feedback_callback)
             self._send_goal_future.add_done_callback(self.goal_response_callback)
