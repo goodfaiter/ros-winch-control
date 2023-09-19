@@ -120,13 +120,16 @@ def main(args=None):
 
     tendon_length_node = TendonLengthNode()
 
-    rclpy.spin(tendon_length_node)
+    try:
+        rclpy.spin(tendon_length_node)
+    except KeyboardInterrupt:
+        pass
 
     # Destroy the node explicitly
     # (optional - otherwise it will be done automatically
     # when the garbage collector destroys the node object)
     tendon_length_node.destroy_node()
-    rclpy.shutdown()
+    rclpy.try_shutdown()
 
 
 if __name__ == '__main__':

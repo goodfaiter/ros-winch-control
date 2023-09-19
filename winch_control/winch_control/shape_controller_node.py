@@ -49,13 +49,13 @@ class MinimalSubscriber(Node):
 
         if morphing == "fold":
             sequence = {
-                "tendon1_length": [0.2, 0.4], 
-                "tendon2_length": [0.2, 0.4]
+                "tendon1_length": [2.0], 
+                "tendon2_length": [2.0]
             }
         elif morphing == "unfold":
             sequence = {
-                "tendon1_length": [0.3], 
-                "tendon2_length": [0.3]
+                "tendon1_length": [2.4], 
+                "tendon2_length": [2.4]
             }
 
         if morphing == "fold" or morphing == "unfold":
@@ -84,7 +84,7 @@ class MinimalSubscriber(Node):
             cmd_1_open = 1.0
             cmd_2_open = 1.0
 
-            if msg_in.buttons[0]:
+            if msg_in.buttons[X]:
                 cmd_1 = cmd_1_close
                 cmd_2 = cmd_2_close
             elif msg_in.buttons[1]:
@@ -93,7 +93,7 @@ class MinimalSubscriber(Node):
             elif msg_in.buttons[3]:
                 cmd_1 = cmd_1_close
                 cmd_2 = cmd_2_open    
-            elif msg_in.buttons[2]:
+            elif msg_in.buttons[Δ]:
                 cmd_1 = cmd_1_open
                 cmd_2 = cmd_2_open  
             else: 
@@ -110,14 +110,16 @@ def main(args=None):
 
     minimal_subscriber = MinimalSubscriber()
 
-    rclpy.spin(minimal_subscriber)
+    try:
+        rclpy.spin(minimal_subscriber)
+    except KeyboardInterrupt:
+        pass
 
     # Destroy the node explicitly
     # (optional - otherwise it will be done automatically
     # when the garbage collector destroys the node object)
     minimal_subscriber.destroy_node()
-    rclpy.shutdown()
-
+    rclpy.try_shutdown()
 
 if __name__ == '__main__':
     main()

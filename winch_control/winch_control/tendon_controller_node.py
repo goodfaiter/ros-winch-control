@@ -155,11 +155,14 @@ def main(args=None):
     tendon_control_node = TendonControlNode()
 
     executor = MultiThreadedExecutor()
-    rclpy.spin(tendon_control_node, executor=executor)
+    
+    try:
+        rclpy.spin(tendon_control_node, executor=executor)
+    except KeyboardInterrupt:
+        pass
 
     tendon_control_node.destroy()
-
-    rclpy.shutdown()
+    rclpy.try_shutdown()
 
 if __name__ == '__main__':
     main()
