@@ -20,7 +20,7 @@ class TendonLengthNode(Node):
         self.encoder_topic = self.get_parameter('encoder_topic').value
 
         self.reset_srv = self.create_service(Trigger, '~/reset', self.reset_callback)
-        self.set_length_srv = self.create_service(SetFloat32, '~/set_length', self.set_length_callback)
+        self.calibrate_srv = self.create_service(SetFloat32, '~/calibrate', self.calibrate_callback)
 
         self.subscription = self.create_subscription(Float32, self.encoder_topic, self.encoder_callback, 20)
 
@@ -35,7 +35,7 @@ class TendonLengthNode(Node):
         self.publish_tendon_length()
 
 
-    def set_length_callback(self, request, response):
+    def calibrate_callback(self, request, response):
         self.tendon_length = request.data
         response.success=True
         return response

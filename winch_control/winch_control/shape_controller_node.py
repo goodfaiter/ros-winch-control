@@ -7,20 +7,27 @@ from std_msgs.msg import Float64MultiArray
 from rclpy.action import ActionClient
 from action_msgs.msg import GoalStatus
 
-from winch_control_interfaces.action import ControlTendonLength
+from winch_control_interfaces.action import ControlTendonLength 
+from winch_control_interfaces.srv import SetFloat32
 
-class MinimalSubscriber(Node):
+
+class NoodleInterfaceNode(Node):
 
     def __init__(self):
-        super().__init__('minimal_subscriber')
+        super().__init__('noodle_interface_node')
         self.subscription = self.create_subscription(Joy, 'joy', self.listener_callback, 10)
-        self.subscription  # prevent unused variable warning
+        self.subscription
         self.publisher = self.create_publisher(Float64MultiArray, '/set_tendon_length/manual', 10)
 
-        self._action_client = ActionClient(self, ControlTendonLength, '/set_tendon_length')
+        self.action_client = ActionClient(self, ControlTendonLength, '/set_tendon_length')
         self.get_logger().info('Waiting for action server...')
-        self._action_client.wait_for_server()
+        self.action_client.wait_for_server()
         self.get_logger().info('Action server found.')
+
+        self.client1 = self.create_client(SetFloat32, 'tendon_length_node_1/calibrate')
+        self.client2 = self.create_client(SetFloat32, 'tendon_length_node_2/calibrate')
+        self.client_futures = []
+        self.get_logger().info('Services found.')
 
 
     def goal_response_callback(self, future):
@@ -47,15 +54,20 @@ class MinimalSubscriber(Node):
 
     def send_goal(self, morphing):
 
+        TENDON_LENGTH_WHEN_CLOSED_IN_METERS=0.9
+        TENDON_LENGTH_WHEN_CLOSING_IN_METERS=1.2
+        TENDON_LENGTH_LONG_WHEN_OPENEND_IN_METERS=2.8
+        TENDON_LENGTH_SHORT_WHEN_OPENEND_IN_METERS=1.35
+        
         if morphing == "fold":
             sequence = {
-                "tendon1_lengths": [1.25, 0.75], 
-                "tendon2_lengths": [1.25, 0.75]
+                "tendon1_lengths": [TENDON_LENGTH_WHEN_CLOSING_IN_METERS, TENDON_LENGTH_WHEN_CLOSED_IN_METERS], 
+                "tendon2_lengths": [TENDON_LENGTH_WHEN_CLOSING_IN_METERS, TENDON_LENGTH_WHEN_CLOSED_IN_METERS]
             }
         elif morphing == "unfold":
             sequence = {
-                "tendon1_lengths": [1.25, 2.55], 
-                "tendon2_lengths": [1.25, 1.25]
+                "tendon1_lengths": [TENDON_LENGTH_WHEN_CLOSING_IN_METERS, TENDON_LENGTH_LONG_WHEN_OPENEND_IN_METERS], 
+                "tendon2_lengths": [TENDON_LENGTH_WHEN_CLOSING_IN_METERS, TENDON_LENGTH_SHORT_WHEN_OPENEND_IN_METERS]
             }
 
         if morphing == "fold" or morphing == "unfold":
@@ -63,15 +75,16 @@ class MinimalSubscriber(Node):
             goal_msg.tendon1_lengths = sequence["tendon1_lengths"]
             goal_msg.tendon2_lengths = sequence["tendon2_lengths"]
 
-            self._send_goal_future = self._action_client.send_goal_async(goal_msg, feedback_callback=self.feedback_callback)
+            self._send_goal_future = self.action_client.send_goal_async(goal_msg, feedback_callback=self.feedback_callback)
             self._send_goal_future.add_done_callback(self.goal_response_callback)
 
 
-    def set_tendon_lengths(self, state):
-        if state == "opened":
-            self.get_logger().info('Calibrate max length')
-        elif state == "closed":
-            self.get_logger().info('Calibrate min length')
+    def calibrate_tendons(self):
+
+        TENDON_LENGTH_WHEN_CIRCLE_IN_METERS=2.20
+
+        self.client_futures.append(self.client1.call_async(SetFloat32.Request(data=TENDON_LENGTH_WHEN_CIRCLE_IN_METERS)))
+        self.client_futures.append(self.client2.call_async(SetFloat32.Request(data=TENDON_LENGTH_WHEN_CIRCLE_IN_METERS)))
 
 
     def listener_callback(self, msg_in):
@@ -79,12 +92,11 @@ class MinimalSubscriber(Node):
         L2=6
         X=0
         Δ=2
+        O=1
 
         if msg_in.buttons[L1]: 
-            if msg_in.buttons[L2] and msg_in.buttons[Δ]:
-                self.set_tendon_lengths("opened")
-            elif msg_in.buttons[L2] and msg_in.buttons[X]:
-                self.set_tendon_lengths("closed")
+            if msg_in.buttons[L2] and msg_in.buttons[O]:
+                self.calibrate_tendons()
             elif msg_in.buttons[Δ]: 
                 self.send_goal("unfold")
             elif msg_in.buttons[X]: 
@@ -127,17 +139,17 @@ class MinimalSubscriber(Node):
 def main(args=None):
     rclpy.init(args=args)
 
-    minimal_subscriber = MinimalSubscriber()
+    noodle_interface_node = NoodleInterfaceNode()
 
     try:
-        rclpy.spin(minimal_subscriber)
+        rclpy.spin(noodle_interface_node)
     except KeyboardInterrupt:
         pass
 
     # Destroy the node explicitly
     # (optional - otherwise it will be done automatically
     # when the garbage collector destroys the node object)
-    minimal_subscriber.destroy_node()
+    noodle_interface_node.destroy_node()
     rclpy.try_shutdown()
 
 if __name__ == '__main__':
