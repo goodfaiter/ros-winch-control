@@ -78,7 +78,7 @@ class MinimalSubscriber(Node):
             elif msg_in.buttons[Δ]: 
                 self.send_goal("unfold")
 
-        else:
+        elif msg_in.buttons[X] or msg_in.buttons[1] or msg_in.buttons[3] or msg_in.buttons[Δ] or msg_in.axes[6] or msg_in.axes[7]:
             cmd_1_close = -1.0
             cmd_2_close = -1.0
             cmd_1_open = 1.0
@@ -103,6 +103,12 @@ class MinimalSubscriber(Node):
             msg_out = Float64MultiArray()
             msg_out.data = [cmd_1, cmd_2]
             self.publisher.publish(msg_out)
+
+        elif not msg_in.buttons[L1]:
+            msg_out = Float64MultiArray()
+            msg_out.data = [0.0, 0.0]
+            self.publisher.publish(msg_out)
+
 
 
 def main(args=None):

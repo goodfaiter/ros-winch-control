@@ -107,6 +107,10 @@ class TendonControlNode(Node):
             tolerance = goal_handle.request.tolerance
 
             while rclpy.ok(): 
+
+                result.tendon1_length = self.tendons[self.tendon1_motor_channel].current_length
+                result.tendon2_length = self.tendons[self.tendon2_motor_channel].current_length
+
                 if not goal_handle.is_active:
                     # self.get_logger().info('Goal aborted')
                     return result
@@ -117,9 +121,6 @@ class TendonControlNode(Node):
                     return result
                 
                 self.update_errors()
-
-                result.tendon1_length = self.tendons[self.tendon1_motor_channel].current_length
-                result.tendon2_length = self.tendons[self.tendon2_motor_channel].current_length
 
                 p_gain = 25.0
                 command_msg = Float64MultiArray(data=[tendon.error * p_gain for tendon in self.tendons])
