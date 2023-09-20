@@ -49,13 +49,13 @@ class MinimalSubscriber(Node):
 
         if morphing == "fold":
             sequence = {
-                "tendon1_lengths": [1.9, 2.0, 1.9], 
-                "tendon2_lengths": [2.1, 2.1, 2.1]
+                "tendon1_lengths": [1.93, 0.85], 
+                "tendon2_lengths": [1.93, 0.85]
             }
         elif morphing == "unfold":
             sequence = {
-                "tendon1_lengths": [2.1], 
-                "tendon2_lengths": [2.3]
+                "tendon1_lengths": [1.93, 2.55], 
+                "tendon2_lengths": [1.93, 1.25]
             }
 
         if morphing == "fold" or morphing == "unfold":
