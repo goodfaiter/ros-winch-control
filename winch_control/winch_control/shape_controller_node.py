@@ -67,16 +67,29 @@ class MinimalSubscriber(Node):
             self._send_goal_future.add_done_callback(self.goal_response_callback)
 
 
+    def set_tendon_lengths(self, state):
+        if state == "opened":
+            self.get_logger().info('Calibrate max length')
+        elif state == "closed":
+            self.get_logger().info('Calibrate min length')
+
+
     def listener_callback(self, msg_in):
         L1=4
+        L2=6
         X=0
         Δ=2
 
         if msg_in.buttons[L1]: 
-            if msg_in.buttons[X]: 
-                self.send_goal("fold")
+            if msg_in.buttons[L2] and msg_in.buttons[Δ]:
+                self.set_tendon_lengths("opened")
+            elif msg_in.buttons[L2] and msg_in.buttons[X]:
+                self.set_tendon_lengths("closed")
             elif msg_in.buttons[Δ]: 
                 self.send_goal("unfold")
+            elif msg_in.buttons[X]: 
+                self.send_goal("fold")
+
 
         elif msg_in.buttons[X] or msg_in.buttons[1] or msg_in.buttons[3] or msg_in.buttons[Δ] or msg_in.axes[6] or msg_in.axes[7]:
             cmd_1_close = -1.0
