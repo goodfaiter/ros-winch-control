@@ -46,8 +46,6 @@ class TendonControlNode(Node):
             handle_accepted_callback=self.handle_accepted_callback,
             callback_group=ReentrantCallbackGroup())
 
-        # self.timer = self.create_timer(0.1, self.controller_callback, callback_group=ReentrantCallbackGroup())
-    
         self.create_subscription(Float64MultiArray, '/set_tendon_length/manual', self.set_tendon_length_manual_callback, 3)
 
 
@@ -66,6 +64,7 @@ class TendonControlNode(Node):
     def tendon_length1_callback(self, msg):
         self.tendons[self.tendon1_motor_channel].current_length = msg.data
 
+
     def tendon_length2_callback(self, msg):
         self.tendons[self.tendon2_motor_channel].current_length = msg.data
 
@@ -73,16 +72,10 @@ class TendonControlNode(Node):
     def update_errors(self):
         for tendon in self.tendons:
             tendon.error =  tendon.desired_length - tendon.current_length 
-            
+
+
     def is_close_to_setpoint(self, tolerance):
         return all(abs(tendon.error) < tolerance for tendon in self.tendons)
-
-
-    # def controller_callback(self):
-    #     if self.update_errors():
-    #         command_msg = Float64MultiArray()
-    #         command_msg.data = [tendon.error * self.p_gain for tendon in self.tendons]           
-    #         self.command_publisher.publish(command_msg)
 
 
     def goal_callback(self, goal_request):
@@ -125,8 +118,8 @@ class TendonControlNode(Node):
                 
                 self.update_errors()
 
-                result.tendon1_target_length = self.tendons[self.tendon1_motor_channel].current_length
-                result.tendon2_target_length = self.tendons[self.tendon2_motor_channel].current_length
+                result.tendon1_length = self.tendons[self.tendon1_motor_channel].current_length
+                result.tendon2_length = self.tendons[self.tendon2_motor_channel].current_length
 
                 p_gain = 25.0
                 command_msg = Float64MultiArray(data=[tendon.error * p_gain for tendon in self.tendons])

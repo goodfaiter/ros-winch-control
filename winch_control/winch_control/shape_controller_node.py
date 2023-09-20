@@ -40,7 +40,7 @@ class MinimalSubscriber(Node):
         result = future.result().result
         status = future.result().status
         if status == GoalStatus.STATUS_SUCCEEDED:
-            self.get_logger().info(f"Tendon goal reached: {result.tendon1_target_length}, {result.tendon2_target_length}")
+            self.get_logger().info(f"Tendon goal reached: {result.tendon1_length}, {result.tendon2_length}")
         # else:
         #     self.get_logger().info('Goal failed with status: {0}'.format(status))
 
@@ -49,13 +49,13 @@ class MinimalSubscriber(Node):
 
         if morphing == "fold":
             sequence = {
-                "tendon1_lengths": [1.93, 0.85], 
-                "tendon2_lengths": [1.93, 0.85]
+                "tendon1_lengths": [1.25, 0.75], 
+                "tendon2_lengths": [1.25, 0.75]
             }
         elif morphing == "unfold":
             sequence = {
-                "tendon1_lengths": [1.93, 2.55], 
-                "tendon2_lengths": [1.93, 1.25]
+                "tendon1_lengths": [1.25, 2.55], 
+                "tendon2_lengths": [1.25, 1.25]
             }
 
         if morphing == "fold" or morphing == "unfold":
