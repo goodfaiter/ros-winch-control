@@ -11,7 +11,15 @@ from winch_control_interfaces.action import ControlTendonLength
 from winch_control_interfaces.srv import SetFloat32
 
 
+
+
 class NoodleInterfaceNode(Node):
+
+    TENDON_LENGTH_WHEN_CIRCLE_IN_METERS=2.20
+    TENDON_LENGTH_WHEN_CLOSING_IN_METERS=1.15
+    TENDON_LENGTH_WHEN_CLOSED_IN_METERS=0.9
+    TENDON_LENGTH_LONG_WHEN_OPENEND_IN_METERS=2.8
+    TENDON_LENGTH_SHORT_WHEN_OPENEND_IN_METERS=1.35
 
     def __init__(self):
         super().__init__('noodle_interface_node')
@@ -53,38 +61,38 @@ class NoodleInterfaceNode(Node):
 
 
     def send_goal(self, morphing):
-
-        TENDON_LENGTH_WHEN_CLOSED_IN_METERS=0.9
-        TENDON_LENGTH_WHEN_CLOSING_IN_METERS=1.2
-        TENDON_LENGTH_LONG_WHEN_OPENEND_IN_METERS=2.8
-        TENDON_LENGTH_SHORT_WHEN_OPENEND_IN_METERS=1.35
-        
         if morphing == "fold":
             sequence = {
-                "tendon1_lengths": [TENDON_LENGTH_WHEN_CLOSING_IN_METERS, TENDON_LENGTH_WHEN_CLOSED_IN_METERS], 
-                "tendon2_lengths": [TENDON_LENGTH_WHEN_CLOSING_IN_METERS, TENDON_LENGTH_WHEN_CLOSED_IN_METERS]
+                "tendon1_lengths": [self.TENDON_LENGTH_WHEN_CLOSING_IN_METERS, self.TENDON_LENGTH_WHEN_CLOSED_IN_METERS], 
+                "tendon2_lengths": [self.TENDON_LENGTH_WHEN_CLOSING_IN_METERS, self.TENDON_LENGTH_WHEN_CLOSED_IN_METERS]
             }
         elif morphing == "unfold":
             sequence = {
-                "tendon1_lengths": [TENDON_LENGTH_WHEN_CLOSING_IN_METERS, TENDON_LENGTH_LONG_WHEN_OPENEND_IN_METERS], 
-                "tendon2_lengths": [TENDON_LENGTH_WHEN_CLOSING_IN_METERS, TENDON_LENGTH_SHORT_WHEN_OPENEND_IN_METERS]
+                "tendon1_lengths": [self.TENDON_LENGTH_WHEN_CLOSING_IN_METERS, self.TENDON_LENGTH_LONG_WHEN_OPENEND_IN_METERS], 
+                "tendon2_lengths": [self.TENDON_LENGTH_WHEN_CLOSING_IN_METERS, self.TENDON_LENGTH_SHORT_WHEN_OPENEND_IN_METERS]
+            }
+        elif morphing == "circle":
+            sequence = {
+                "tendon1_lengths": [self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS], 
+                "tendon2_lengths": [self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS]
+            }
+        elif morphing == "calibrated":
+            sequence = {
+                "tendon1_lengths": [self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS+0.02, self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS]*2, 
+                "tendon2_lengths": [self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS+0.02, self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS]*2
             }
 
-        if morphing == "fold" or morphing == "unfold":
-            goal_msg = ControlTendonLength.Goal()
-            goal_msg.tendon1_lengths = sequence["tendon1_lengths"]
-            goal_msg.tendon2_lengths = sequence["tendon2_lengths"]
+        goal_msg = ControlTendonLength.Goal()
+        goal_msg.tendon1_lengths = sequence["tendon1_lengths"]
+        goal_msg.tendon2_lengths = sequence["tendon2_lengths"]
 
-            self._send_goal_future = self.action_client.send_goal_async(goal_msg, feedback_callback=self.feedback_callback)
-            self._send_goal_future.add_done_callback(self.goal_response_callback)
+        self._send_goal_future = self.action_client.send_goal_async(goal_msg, feedback_callback=self.feedback_callback)
+        self._send_goal_future.add_done_callback(self.goal_response_callback)
 
 
     def calibrate_tendons(self):
-
-        TENDON_LENGTH_WHEN_CIRCLE_IN_METERS=2.20
-
-        self.client_futures.append(self.client1.call_async(SetFloat32.Request(data=TENDON_LENGTH_WHEN_CIRCLE_IN_METERS)))
-        self.client_futures.append(self.client2.call_async(SetFloat32.Request(data=TENDON_LENGTH_WHEN_CIRCLE_IN_METERS)))
+        self.client_futures.append(self.client1.call_async(SetFloat32.Request(data=self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS)))
+        self.client_futures.append(self.client2.call_async(SetFloat32.Request(data=self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS)))
 
 
     def listener_callback(self, msg_in):
@@ -97,11 +105,13 @@ class NoodleInterfaceNode(Node):
         if msg_in.buttons[L1]: 
             if msg_in.buttons[L2] and msg_in.buttons[O]:
                 self.calibrate_tendons()
+                self.send_goal("calibrated")
             elif msg_in.buttons[Δ]: 
                 self.send_goal("unfold")
             elif msg_in.buttons[X]: 
                 self.send_goal("fold")
-
+            elif msg_in.buttons[O]: 
+                self.send_goal("circle")
 
         elif msg_in.buttons[X] or msg_in.buttons[1] or msg_in.buttons[3] or msg_in.buttons[Δ] or msg_in.axes[6] or msg_in.axes[7]:
             cmd_1_close = -1.0

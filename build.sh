@@ -1,1 +1,1 @@
-docker build --build-arg ROS_DISTRO=humble -t ghcr.io/rosblox/ros-winch-control:humble .
+docker build --build-arg ROS_DISTRO=humble --progress=plain -t ghcr.io/rosblox/ros-winch-control:humble .
