@@ -119,23 +119,27 @@ class TendonControlNode(Node):
  
     def execute_callback(self, goal_handle):
 
-        if goal_handle.request.to == Morph.SPHERE:
-            tendon1_lengths = [self.TENDON_LENGTH_WHEN_CLOSING_IN_METERS, self.TENDON_LENGTH_WHEN_CLOSED_IN_METERS], 
+        if goal_handle.request.to == Morph.Goal.SPHERE:
+            tendon1_lengths = [self.TENDON_LENGTH_WHEN_CLOSING_IN_METERS, self.TENDON_LENGTH_WHEN_CLOSED_IN_METERS]
             tendon2_lengths = [self.TENDON_LENGTH_WHEN_CLOSING_IN_METERS, self.TENDON_LENGTH_WHEN_CLOSED_IN_METERS]     
 
-        elif goal_handle.request.to == Morph.ROVER:
-            tendon1_lengths = [self.TENDON_LENGTH_WHEN_CLOSING_IN_METERS, self.TENDON_LENGTH_LONG_WHEN_OPENEND_IN_METERS], 
+        elif goal_handle.request.to == Morph.Goal.ROVER:
+            tendon1_lengths = [self.TENDON_LENGTH_WHEN_CLOSING_IN_METERS, self.TENDON_LENGTH_LONG_WHEN_OPENEND_IN_METERS]
             tendon2_lengths = [self.TENDON_LENGTH_WHEN_CLOSING_IN_METERS, self.TENDON_LENGTH_SHORT_WHEN_OPENEND_IN_METERS]
 
-        elif goal_handle.request.to == Morph.CIRCLE:
-            tendon1_lengths = [self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS], 
+        elif goal_handle.request.to == Morph.Goal.CIRCLE:
+            tendon1_lengths = [self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS]
             tendon2_lengths = [self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS]
 
-        elif goal_handle.request.to == MORPH.CALIBRATE:
+        elif goal_handle.request.to == Morph.Goal.CALIBRATE:
             self.calibrate_tendons()
-            tendon1_lengths = [self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS+0.02, self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS]*2, 
+            tendon1_lengths = [self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS+0.02, self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS]*2
             tendon2_lengths = [self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS+0.02, self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS]*2
-    
+        
+        else:
+            self.get_logger().error('Unknown shape.')
+            tendon1_lengths = []
+            tendon2_lengths = []
 
         result = Morph.Result()
 
@@ -145,7 +149,7 @@ class TendonControlNode(Node):
 
             while rclpy.ok(): 
 
-                result.shape = Morph.UNDEFINED
+                result.shape = Morph.Goal.UNKNOWN
 
                 if not goal_handle.is_active:
                     # self.get_logger().info('Goal aborted')
@@ -175,14 +179,14 @@ class TendonControlNode(Node):
         self.command_publisher.publish(command_msg)
 
         if goal_handle.is_active:
-            if goal_handle.request.to == Morph.SPHERE:
-                result.shape = Morph.SPHERE
-            elif goal_handle.request.to == Morph.ROVER:
-                result.shape = Morph.ROVER
-            elif goal_handle.request.to == Morph.CIRCLE:
-                result.shape = Morph.CIRCLE
-            elif goal_handle.request.to == Morph.CALIBRATE:
-                result.shape = Morph.CALIBRATE
+            if goal_handle.request.to == Morph.Goal.SPHERE:
+                result.shape = Morph.Goal.SPHERE
+            elif goal_handle.request.to == Morph.Goal.ROVER:
+                result.shape = Morph.Goal.ROVER
+            elif goal_handle.request.to == Morph.Goal.CIRCLE:
+                result.shape = Morph.Goal.CIRCLE
+            elif goal_handle.request.to == Morph.Goal.CALIBRATE:
+                result.shape = Morph.Goal.CALIBRATE
             goal_handle.succeed()
 
         return result

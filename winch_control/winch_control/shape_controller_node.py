@@ -46,8 +46,8 @@ class NoodleInterfaceNode(Node):
         #     self.get_logger().info('Goal failed with status: {0}'.format(status))
 
 
-    def send_goal(self, morphing):
-        goal_msg.to = morphing
+    def send_goal(self, shape):
+        goal_msg = Morph.Goal(to=shape)
         self._send_goal_future = self.action_client.send_goal_async(goal_msg, feedback_callback=self.feedback_callback)
         self._send_goal_future.add_done_callback(self.goal_response_callback)
 
@@ -61,13 +61,13 @@ class NoodleInterfaceNode(Node):
 
         if msg_in.buttons[L1]: 
             if msg_in.buttons[L2] and msg_in.buttons[O]:
-                self.send_goal(Morph.CALIBRATE)
+                self.send_goal(Morph.Goal.CALIBRATE)
             elif msg_in.buttons[Δ]: 
-                self.send_goal(Morph.ROVER)
+                self.send_goal(Morph.Goal.ROVER)
             elif msg_in.buttons[X]: 
-                self.send_goal(Morph.SPHERE)
+                self.send_goal(Morph.Goal.SPHERE)
             elif msg_in.buttons[O]: 
-                self.send_goal(Morph.CIRCLE)
+                self.send_goal(Morph.Goal.CIRCLE)
 
         elif msg_in.buttons[X] or msg_in.buttons[1] or msg_in.buttons[3] or msg_in.buttons[Δ] or msg_in.axes[6] or msg_in.axes[7]:
             cmd_1_close = -1.0
