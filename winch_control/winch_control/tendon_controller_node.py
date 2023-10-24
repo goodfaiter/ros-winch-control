@@ -16,6 +16,43 @@ from winch_control_interfaces.srv import SetFloat32
 import time
 
 
+class Shape():
+
+    TENDON_LENGTH_WHEN_CIRCLE_IN_METERS=2.20
+    TENDON_LENGTH_WHEN_CLOSING_IN_METERS=1.15
+    TENDON_LENGTH_WHEN_CLOSED_IN_METERS=0.9
+    TENDON_LENGTH_LONG_WHEN_OPENEND_IN_METERS=2.8
+    TENDON_LENGTH_SHORT_WHEN_OPENEND_IN_METERS=1.35
+
+    tendon1_lengths = []
+    tendon2_lengths = []
+
+class Sphere(Shape):
+    def __init__(self):
+        super().__init__()
+        self.tendon1_lengths = [self.TENDON_LENGTH_WHEN_CLOSING_IN_METERS, self.TENDON_LENGTH_WHEN_CLOSED_IN_METERS]
+        self.tendon2_lengths = [self.TENDON_LENGTH_WHEN_CLOSING_IN_METERS, self.TENDON_LENGTH_WHEN_CLOSED_IN_METERS]     
+
+class Circle(Shape):
+    def __init__(self):
+        super().__init__()
+        self.tendon1_lengths = [self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS]
+        self.tendon2_lengths = [self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS]
+
+class Rover(Shape):
+    def __init__(self):
+        super().__init__()
+        self.tendon1_lengths = [self.TENDON_LENGTH_WHEN_CLOSING_IN_METERS, self.TENDON_LENGTH_LONG_WHEN_OPENEND_IN_METERS]
+        self.tendon2_lengths = [self.TENDON_LENGTH_WHEN_CLOSING_IN_METERS, self.TENDON_LENGTH_SHORT_WHEN_OPENEND_IN_METERS]
+
+class Calibrate(Shape):
+    def __init__(self):
+        super().__init__()
+        self.tendon1_lengths = [self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS+0.04, self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS]*2
+        self.tendon2_lengths = [self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS+0.04, self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS]*2
+
+
+
 class Tendon():
     def __init__(self):
         self.current_length = None
@@ -24,12 +61,6 @@ class Tendon():
 
 
 class TendonControlNode(Node):
-
-    TENDON_LENGTH_WHEN_CIRCLE_IN_METERS=2.20
-    TENDON_LENGTH_WHEN_CLOSING_IN_METERS=1.15
-    TENDON_LENGTH_WHEN_CLOSED_IN_METERS=0.9
-    TENDON_LENGTH_LONG_WHEN_OPENEND_IN_METERS=2.8
-    TENDON_LENGTH_SHORT_WHEN_OPENEND_IN_METERS=1.35
 
     TOLERANCE = 0.01
 
@@ -69,8 +100,8 @@ class TendonControlNode(Node):
 
 
     def calibrate_tendons(self):
-        self.client_futures.append(self.client1.call_async(SetFloat32.Request(data=self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS)))
-        self.client_futures.append(self.client2.call_async(SetFloat32.Request(data=self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS)))
+        self.client_futures.append(self.client1.call_async(SetFloat32.Request(data=Shape.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS)))
+        self.client_futures.append(self.client2.call_async(SetFloat32.Request(data=Shape.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS)))
 
 
     def set_tendon_length_manual_callback(self, msg):
@@ -114,66 +145,81 @@ class TendonControlNode(Node):
                 self._goal_handle.abort()
             self._goal_handle = goal_handle
 
+        self.get_logger().info(f"New goal accepted: {goal_handle.request.to}")
+
         goal_handle.execute()
 
- 
+
+    def is_close_to_goal_shape(self, goal_shape, shape, tolerance):
+
+        if goal_shape == "circle" or goal_shape == "sphere" or goal_shape == "rover":
+            if (abs(self.tendons[self.tendon1_motor_channel].current_length - shape.tendon1_lengths[-1]) < tolerance and
+                abs(self.tendons[self.tendon2_motor_channel].current_length - shape.tendon2_lengths[-1]) < tolerance):
+                self.get_logger().info(f"Reached shape: {goal_shape}")
+                return True
+
+        return False
+
+
     def execute_callback(self, goal_handle):
 
+        shape = Shape()
+
         if goal_handle.request.to == Morph.Goal.SPHERE:
-            tendon1_lengths = [self.TENDON_LENGTH_WHEN_CLOSING_IN_METERS, self.TENDON_LENGTH_WHEN_CLOSED_IN_METERS]
-            tendon2_lengths = [self.TENDON_LENGTH_WHEN_CLOSING_IN_METERS, self.TENDON_LENGTH_WHEN_CLOSED_IN_METERS]     
-
+            shape = Sphere()
         elif goal_handle.request.to == Morph.Goal.ROVER:
-            tendon1_lengths = [self.TENDON_LENGTH_WHEN_CLOSING_IN_METERS, self.TENDON_LENGTH_LONG_WHEN_OPENEND_IN_METERS]
-            tendon2_lengths = [self.TENDON_LENGTH_WHEN_CLOSING_IN_METERS, self.TENDON_LENGTH_SHORT_WHEN_OPENEND_IN_METERS]
-
+            shape = Rover()
         elif goal_handle.request.to == Morph.Goal.CIRCLE:
-            tendon1_lengths = [self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS]
-            tendon2_lengths = [self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS]
-
+            shape = Circle()
         elif goal_handle.request.to == Morph.Goal.CALIBRATE:
             self.calibrate_tendons()
-            tendon1_lengths = [self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS+0.02, self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS]*2
-            tendon2_lengths = [self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS+0.02, self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS]*2
-        
+            shape = Calibrate()
         else:
             self.get_logger().error('Unknown shape.')
-            tendon1_lengths = []
-            tendon2_lengths = []
 
         result = Morph.Result()
+        result.shape = Morph.Goal.UNKNOWN
 
-        for index, (desired_tendon1_length, desired_tendon2_length) in enumerate(zip(tendon1_lengths,tendon2_lengths)):
+        flag = False
+        for index, (desired_tendon1_length, desired_tendon2_length) in enumerate(zip(shape.tendon1_lengths,shape.tendon2_lengths)):
             self.tendons[self.tendon1_motor_channel].desired_length = desired_tendon1_length if desired_tendon1_length > 0.0 else 0.0
             self.tendons[self.tendon2_motor_channel].desired_length = desired_tendon2_length if desired_tendon2_length > 0.0 else 0.0
 
             while rclpy.ok(): 
 
-                result.shape = Morph.Goal.UNKNOWN
+                self.update_errors()
 
                 if not goal_handle.is_active:
-                    # self.get_logger().info('Goal aborted')
-                    return result
+                    flag=True
 
                 if goal_handle.is_cancel_requested:
                     goal_handle.canceled()
-                    # self.get_logger().info('Goal canceled')
-                    return result
-                
-                self.update_errors()
+                    flag=True              
 
+                if self.is_close_to_goal_shape(goal_handle.request.to, shape, self.TOLERANCE):
+                    flag=True
+
+                if flag:
+                    break
+
+                if self.is_close_to_setpoint(self.TOLERANCE):
+                    break
+              
                 p_gain = 25.0
                 command_msg = Float64MultiArray(data=[tendon.error * p_gain for tendon in self.tendons])
                 self.command_publisher.publish(command_msg)
 
-                if self.is_close_to_setpoint(self.TOLERANCE):
-                    break
-
                 time.sleep(0.1)
 
+            if flag:
+                break
+
             feedback_msg = Morph.Feedback()
-            feedback_msg.progress = (index+1)/len(tendon1_lengths)*100.0
+            feedback_msg.progress = (index+1)/len(shape.tendon1_lengths)*100.0
+
             goal_handle.publish_feedback(feedback_msg)
+            self.get_logger().info(f"Morphing: {feedback_msg.progress}%")
+
 
         command_msg = Float64MultiArray(data=[0.0, 0.0])
         self.command_publisher.publish(command_msg)

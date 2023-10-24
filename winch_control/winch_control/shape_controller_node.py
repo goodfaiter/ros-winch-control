@@ -24,32 +24,29 @@ class NoodleInterfaceNode(Node):
         self.get_logger().info('Action server found.')
 
 
-    def goal_response_callback(self, future):
-        goal_handle = future.result()
-        if not goal_handle.accepted:
-            return
+    # def goal_response_callback(self, future):
+    #     goal_handle = future.result()
+    #     if not goal_handle.accepted:
+    #         return
 
-        self._get_result_future = goal_handle.get_result_async()
-        self._get_result_future.add_done_callback(self.get_result_callback)
-
-
-    def feedback_callback(self, feedback):
-        self.get_logger().info(f"Morphing: {feedback.feedback.progress}%")
+    #     self._get_result_future = goal_handle.get_result_async()
+    #     # self._get_result_future.add_done_callback(self.get_result_callback)
 
 
-    def get_result_callback(self, future):
-        result = future.result().result
-        status = future.result().status
-        if status == GoalStatus.STATUS_SUCCEEDED:
-            self.get_logger().info(f"Morphed to: {result.shape}")
+    # def get_result_callback(self, future):
+    #     result = future.result().result
+    #     status = future.result().status
+    #     if status == GoalStatus.STATUS_SUCCEEDED:
+    #         self.get_logger().info(f"Morphed to: {result.shape}")
         # else:
         #     self.get_logger().info('Goal failed with status: {0}'.format(status))
 
 
     def send_goal(self, shape):
         goal_msg = Morph.Goal(to=shape)
-        self._send_goal_future = self.action_client.send_goal_async(goal_msg, feedback_callback=self.feedback_callback)
-        self._send_goal_future.add_done_callback(self.goal_response_callback)
+        # self._send_goal_future = self.action_client.send_goal_async(goal_msg, feedback_callback=self.feedback_callback)
+        self._send_goal_future = self.action_client.send_goal_async(goal_msg)
+        # self._send_goal_future.add_done_callback(self.goal_response_callback)
 
 
     def listener_callback(self, msg_in):
