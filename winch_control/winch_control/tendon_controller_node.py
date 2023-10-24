@@ -67,6 +67,8 @@ class TendonControlNode(Node):
     def __init__(self):
         super().__init__('tendon_control_node')
 
+        self.rate = self.create_rate(10)
+
         self.create_subscription(Float32, '/tendon_length_node_1/tendon_length', self.tendon_length1_callback, 3)
         self.create_subscription(Float32, '/tendon_length_node_2/tendon_length', self.tendon_length2_callback, 3)
 
@@ -161,6 +163,12 @@ class TendonControlNode(Node):
         return False
 
 
+    def publish_zero_command(self):
+        command_msg = Float64MultiArray(data=[0.0, 0.0])
+        self.command_publisher.publish(command_msg)
+
+
+
     def execute_callback(self, goal_handle):
 
         shape = Shape()
@@ -180,7 +188,6 @@ class TendonControlNode(Node):
         result = Morph.Result()
         result.shape = Morph.Goal.UNKNOWN
 
-        flag = False
         for index, (desired_tendon1_length, desired_tendon2_length) in enumerate(zip(shape.tendon1_lengths,shape.tendon2_lengths)):
             self.tendons[self.tendon1_motor_channel].desired_length = desired_tendon1_length if desired_tendon1_length > 0.0 else 0.0
             self.tendons[self.tendon2_motor_channel].desired_length = desired_tendon2_length if desired_tendon2_length > 0.0 else 0.0
@@ -190,17 +197,18 @@ class TendonControlNode(Node):
                 self.update_errors()
 
                 if not goal_handle.is_active:
-                    flag=True
+                    self.publish_zero_command()
+                    return result
 
                 if goal_handle.is_cancel_requested:
                     goal_handle.canceled()
-                    flag=True              
+                    self.publish_zero_command()
+                    return result
 
                 if self.is_close_to_goal_shape(goal_handle.request.to, shape, self.TOLERANCE):
-                    flag=True
-
-                if flag:
-                    break
+                    goal_handle.succeed()
+                    self.publish_zero_command()
+                    return result
 
                 if self.is_close_to_setpoint(self.TOLERANCE):
                     break
@@ -209,10 +217,7 @@ class TendonControlNode(Node):
                 command_msg = Float64MultiArray(data=[tendon.error * p_gain for tendon in self.tendons])
                 self.command_publisher.publish(command_msg)
 
-                time.sleep(0.1)
-
-            if flag:
-                break
+                self.rate.sleep()
 
             feedback_msg = Morph.Feedback()
             feedback_msg.progress = (index+1)/len(shape.tendon1_lengths)*100.0
@@ -220,20 +225,9 @@ class TendonControlNode(Node):
             goal_handle.publish_feedback(feedback_msg)
             self.get_logger().info(f"Morphing: {feedback_msg.progress}%")
 
-
-        command_msg = Float64MultiArray(data=[0.0, 0.0])
-        self.command_publisher.publish(command_msg)
-
-        if goal_handle.is_active:
-            if goal_handle.request.to == Morph.Goal.SPHERE:
-                result.shape = Morph.Goal.SPHERE
-            elif goal_handle.request.to == Morph.Goal.ROVER:
-                result.shape = Morph.Goal.ROVER
-            elif goal_handle.request.to == Morph.Goal.CIRCLE:
-                result.shape = Morph.Goal.CIRCLE
-            elif goal_handle.request.to == Morph.Goal.CALIBRATE:
-                result.shape = Morph.Goal.CALIBRATE
-            goal_handle.succeed()
+        self.publish_zero_command()
+        result.shape = goal_handle.request.to
+        goal_handle.succeed()
 
         return result
 
