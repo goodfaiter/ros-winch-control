@@ -132,8 +132,8 @@ class TendonControlNode(Node):
         self.mean_publisher = self.create_publisher(Float32, '~/slope_estimate_mean', 10)
         self.can_robot_roll_publisher = self.create_publisher(Float32, '~/can_robot_roll', 10)
 
-        self.slope_estimates = 15*[0]
-        self.is_on_slope_hysteresis = Hysteresis(0.3, 0.5)
+        self.slope_estimates = 50*[0]
+        self.is_on_slope_hysteresis = Hysteresis(0.15, 0.5)
         self.is_rolling_hysteresis = Hysteresis(0.05, 0.1)
         self.is_rover = False
         
