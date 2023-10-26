@@ -1,4 +1,7 @@
 import threading
+
+import math
+import numpy as np
 import rclpy
 
 from rclpy.executors import MultiThreadedExecutor
@@ -11,7 +14,7 @@ from rclpy.node import Node
 
 from std_msgs.msg import Float32, Float64MultiArray
 from winch_control_interfaces.action import Morph
-from winch_control_interfaces.srv import SetFloat32
+from winch_control_interfaces.srv import SetFloat32, GetFloat32
 
 from sensor_msgs.msg import Imu
 from geometry_msgs.msg import Vector3Stamped
@@ -22,9 +25,6 @@ from tf2_ros.transform_listener import TransformListener
 
 from tf2_geometry_msgs.tf2_geometry_msgs import do_transform_vector3
 
-import time
-import math
-import numpy as np
 
 
 class Hysteresis:
@@ -45,7 +45,6 @@ class Hysteresis:
 
 
 class Shape():
-
     TENDON_LENGTH_WHEN_CIRCLE_IN_METERS=2.20
     TENDON_LENGTH_WHEN_CLOSING_IN_METERS=1.15
     TENDON_LENGTH_WHEN_CLOSED_IN_METERS=0.9
@@ -78,8 +77,6 @@ class Calibrate(Shape):
         super().__init__()
         self.tendon1_lengths = [self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS+0.02, self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS]*2
         self.tendon2_lengths = [self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS+0.02, self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS]*2
-
-
 
 class Tendon():
     def __init__(self):
@@ -123,22 +120,28 @@ class TendonControlNode(Node):
             callback_group=ReentrantCallbackGroup())
 
         self.create_subscription(Float64MultiArray, '/set_tendon_length/manual', self.set_tendon_length_manual_callback, 3)
-        
+
 
 
         self.imu_transform = self.get_imu_transform()
 
-        self.var_publisher = self.create_publisher(Float32, '~/slope_estimate_var', 10)
-        self.mean_publisher = self.create_publisher(Float32, '~/slope_estimate_mean', 10)
-        self.can_robot_roll_publisher = self.create_publisher(Float32, '~/can_robot_roll', 10)
+        self.var_publisher = self.create_publisher(Float32, '~/slope_estimate_var', rclpy.qos.qos_profile_sensor_data)
+        self.mean_publisher = self.create_publisher(Float32, '~/slope_estimate_mean', rclpy.qos.qos_profile_sensor_data)
+        self.can_robot_roll_publisher = self.create_publisher(Float32, '~/can_robot_roll', rclpy.qos.qos_profile_sensor_data)
 
-        self.slope_estimates = 50*[0]
+        self.slope_estimates = 20*[0]
         self.is_on_slope_hysteresis = Hysteresis(0.15, 0.5)
         self.is_rolling_hysteresis = Hysteresis(0.05, 0.1)
         self.is_rover = False
-        
-        self.create_subscription(Imu, '/imu/data', self.imu_callback, 3)
+        self.can_robot_roll = False
 
+        self.create_subscription(Imu, '/imu/data', self.imu_callback, 3)
+        self.slope_estimation_srv = self.create_service(GetFloat32, '~/get_slope_estimate', self.service_callback)
+
+
+    def service_callback(self, request, response):
+        self.response.data=float(self.can_robot_roll)
+        
 
     def get_imu_transform(self):
 
@@ -190,19 +193,17 @@ class TendonControlNode(Node):
         is_rolling = self.is_rolling_hysteresis.update(var)
         
         if not is_on_slope:
-            self.can_robot_roll_publisher.publish(Float32(data=0.0))
-
-        else: # is_on_slope
-                        
+            self.can_robot_roll = False
+        else: # is_on_slope                        
             if self.is_rover:
-                self.can_robot_roll_publisher.publish(Float32(data=1.0))
-
+                self.can_robot_roll = True
             else: # not is_rover
                 if is_rolling:
-                    self.can_robot_roll_publisher.publish(Float32(data=1.0))
+                    self.can_robot_roll = True
                 else:
-                    self.can_robot_roll_publisher.publish(Float32(data=0.0))
+                    self.can_robot_roll = False
 
+        self.can_robot_roll_publisher.publish(Float32(data=float(self.can_robot_roll)))
 
 
 
