@@ -9,6 +9,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ros-humble-joy \
     ros-humble-controller-manager \
     ros-humble-teleop-twist-joy \
+    ros-humble-tf2-ros-py \
+    ros-humble-tf2-geometry-msgs \
     && rm -rf /var/lib/apt/lists/*
 
 
