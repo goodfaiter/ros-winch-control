@@ -79,11 +79,23 @@ class Calibrate(Shape):
         self.tendon2_lengths = [self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS+0.02, self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS]*2
 
 class Tendon():
-    def __init__(self):
+    def __init__(self, node, calibration_service, length_topic, motor_channel):
         self.current_length = None
         self.desired_length = None
         self.error = None
 
+        self.motor_channel = motor_channel
+
+        self.client = node.create_client(SetFloat32, calibration_service)
+        self.client_future = None
+
+        self.subscriber = node.create_subscription(Float32, length_topic, self.callback, motor_channel)
+
+    def callback(self, msg):
+        self.current_length = msg.data
+
+    def update_error():
+        self.error =  self.desired_length - self.current_length 
 
 
 class TendonControlNode(Node):
@@ -95,18 +107,12 @@ class TendonControlNode(Node):
 
         self.rate = self.create_rate(10)
 
-        self.create_subscription(Float32, '/tendon_length_node_1/tendon_length', self.tendon_length1_callback, 3)
-        self.create_subscription(Float32, '/tendon_length_node_2/tendon_length', self.tendon_length2_callback, 3)
-
-        self.tendon1_motor_channel = 1
-        self.tendon2_motor_channel = 0
+        self.tendons = {"tendon1": Tendon(self,'tendon_length_node_1/calibrate','/tendon_length_node_1/tendon_length', 1), 
+                        "tendon2": Tendon(self,'tendon_length_node_2/calibrate','/tendon_length_node_2/tendon_length', 0)}
+        
         self.command_publisher = self.create_publisher(Float64MultiArray, '/joint_group_velocity_controller/commands', 1)
 
-        self.tendons = [Tendon(), Tendon()]
-        self.client1 = self.create_client(SetFloat32, 'tendon_length_node_1/calibrate')
-        self.client2 = self.create_client(SetFloat32, 'tendon_length_node_2/calibrate')
-        self.client_futures = []
-        self.get_logger().info('Services found.')
+        self.get_logger().info('Tendons initialized.')
 
         self._goal_handle = None
         self._goal_lock = threading.Lock()
@@ -213,8 +219,8 @@ class TendonControlNode(Node):
 
 
     def calibrate_tendons(self):
-        self.client_futures.append(self.client1.call_async(SetFloat32.Request(data=Shape.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS)))
-        self.client_futures.append(self.client2.call_async(SetFloat32.Request(data=Shape.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS)))
+        for _, tendon in self.tendons:
+            tendon.client_futures.append(tendon.client.call_async(SetFloat32.Request(data=Shape.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS)))
 
 
     def set_tendon_length_manual_callback(self, msg):
@@ -224,27 +230,20 @@ class TendonControlNode(Node):
         self.command_publisher.publish(msg)
 
 
-    def tendon_length1_callback(self, msg):
-        self.tendons[self.tendon1_motor_channel].current_length = msg.data
-
-
-    def tendon_length2_callback(self, msg):
-        self.tendons[self.tendon2_motor_channel].current_length = msg.data
-
 
     def update_errors(self):
-        for tendon in self.tendons:
-            tendon.error =  tendon.desired_length - tendon.current_length 
+        for _, tendon in self.tendons:
+            tendon.update_error()
 
 
     def is_close_to_setpoint(self, tolerance):
-        return all(abs(tendon.error) < tolerance for tendon in self.tendons)
+        return all(abs(tendon.error) < tolerance for tendon,_ in self.tendons)
 
 
     def is_close_to_goal_shape(self, goal_shape, shape, tolerance):
         if goal_shape == "circle" or goal_shape == "sphere" or goal_shape == "rover":
-            if (abs(self.tendons[self.tendon1_motor_channel].current_length - shape.tendon1_lengths[-1]) < tolerance and
-                abs(self.tendons[self.tendon2_motor_channel].current_length - shape.tendon2_lengths[-1]) < tolerance):
+            if (abs(self.tendons["tendon1"].current_length - shape.tendon1_lengths[-1]) < tolerance and
+                abs(self.tendons["tendon2"].current_length - shape.tendon2_lengths[-1]) < tolerance):
                 self.get_logger().info(f"Shape: {goal_shape}")
                 return True
 
@@ -274,7 +273,7 @@ class TendonControlNode(Node):
 
     def goal_callback(self, goal_request):
         """Accept or reject a client request to begin an action."""
-        if self.tendons[self.tendon1_motor_channel].current_length is None or self.tendons[self.tendon2_motor_channel].current_length is None:
+        if any(tendon.current_length is None for _, tendon in self.tendons):
             return GoalResponse.REJECT
         else:
             return GoalResponse.ACCEPT
@@ -311,8 +310,8 @@ class TendonControlNode(Node):
         if not self.is_close_to_goal_shape(goal_handle.request.to, shape, self.TOLERANCE):
             
             for index, (desired_tendon1_length, desired_tendon2_length) in enumerate(zip(shape.tendon1_lengths,shape.tendon2_lengths)):
-                self.tendons[self.tendon1_motor_channel].desired_length = desired_tendon1_length if desired_tendon1_length > 0.0 else 0.0
-                self.tendons[self.tendon2_motor_channel].desired_length = desired_tendon2_length if desired_tendon2_length > 0.0 else 0.0
+                self.tendons["tendon1"].desired_length = desired_tendon1_length if desired_tendon1_length > 0.0 else 0.0
+                self.tendons["tendon2"].desired_length = desired_tendon2_length if desired_tendon2_length > 0.0 else 0.0
 
                 while rclpy.ok() : 
 
@@ -325,7 +324,7 @@ class TendonControlNode(Node):
                         break
                 
                     p_gain = 25.0
-                    command_msg = Float64MultiArray(data=[tendon.error * p_gain for tendon in self.tendons])
+                    command_msg = Float64MultiArray(data=[tendon.error * p_gain for _, tendon in self.tendons])
                     self.command_publisher.publish(command_msg)
 
                     self.rate.sleep()
