@@ -135,11 +135,8 @@ class TendonControlNode(Node):
         self.slope_estimates = 15*[0]
         self.is_on_slope_hysteresis = Hysteresis(0.3, 0.5)
         self.is_rolling_hysteresis = Hysteresis(0.05, 0.1)
-        self.is_rover_hysteresis = Hysteresis(False, True)
+        self.is_rover = False
         
-
-        self.is_rover = True
-
         self.create_subscription(Imu, '/imu/data', self.imu_callback, 3)
 
 
@@ -197,7 +194,7 @@ class TendonControlNode(Node):
 
         else: # is_on_slope
                         
-            if self.is_rover_hysteresis.state:
+            if self.is_rover:
                 self.can_robot_roll_publisher.publish(Float32(data=1.0))
 
             else: # not is_rover
@@ -311,7 +308,7 @@ class TendonControlNode(Node):
         result.shape = Morph.Goal.UNKNOWN
 
         if not self.is_close_to_goal_shape(goal_handle.request.to, shape, self.TOLERANCE):
-
+            
             for index, (desired_tendon1_length, desired_tendon2_length) in enumerate(zip(shape.tendon1_lengths,shape.tendon2_lengths)):
                 self.tendons[self.tendon1_motor_channel].desired_length = desired_tendon1_length if desired_tendon1_length > 0.0 else 0.0
                 self.tendons[self.tendon2_motor_channel].desired_length = desired_tendon2_length if desired_tendon2_length > 0.0 else 0.0
@@ -344,18 +341,18 @@ class TendonControlNode(Node):
 
         self.publish_zero_command()
 
-        if not goal_handle.is_active or goal_handle.is_cancel_requested :
-            self.is_rover_hysteresis.update(False)
-
-            if goal_handle.is_cancel_requested:
-                goal_handle.canceled()
-        else:
+        if goal_handle.is_active and not goal_handle.is_cancel_requested:
             result.shape = goal_handle.request.to
-            self.is_rover_hysteresis.update(goal_handle.request.to == Morph.Goal.ROVER)
+            self.is_rover = goal_handle.request.to == Morph.Goal.ROVER
+            self.get_logger().info(f"is_rover: {self.is_rover}%")
+
             try:
                 goal_handle.succeed()
             except Exception as ex:
                 self.get_logger().info(f"B: Failed to update goal: {ex}%")
+
+        elif goal_handle.is_cancel_requested:
+                goal_handle.canceled()
 
         return result
 
