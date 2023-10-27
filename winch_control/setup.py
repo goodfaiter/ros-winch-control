@@ -27,6 +27,7 @@ setup(
             'tendon_length_node = winch_control.tendon_length_node:main',
             'tendon_controller_node = winch_control.tendon_controller_node:main',
             'shape_controller_node = winch_control.shape_controller_node:main',
+            'terrain_estimation_node = winch_control.terrain_estimation_node:main',
         ],
     },
 )

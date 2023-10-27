@@ -58,7 +58,7 @@ def generate_launch_description():
         teleop_node,
         tendon_length_node_1,
         tendon_length_node_2,
-        tendon_controller_node,
+        # tendon_controller_node,
         shape_controller_node,
     ]
 
