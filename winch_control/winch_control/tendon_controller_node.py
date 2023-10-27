@@ -90,7 +90,7 @@ class Tendon():
         self.client = node.create_client(SetFloat32, calibration_service)
         self.client_future = []
 
-        self.subscriber = node.create_subscription(Float32, length_topic, self.callback, motor_channel)
+        self.subscriber = node.create_subscription(Float32, length_topic, self.callback, 1)
 
     def callback(self, msg):
         self.current_length = msg.data
@@ -108,10 +108,11 @@ class TendonControlNode(Node):
 
         self.rate = self.create_rate(10)
 
-        self.tendons = {"front_back": Tendon(self,'tendon_length_node_1/calibrate','/tendon_length_node_1/tendon_length', 1), 
-                        "left_right": Tendon(self,'tendon_length_node_2/calibrate','/tendon_length_node_2/tendon_length', 0)}
+        self.tendons = {"front_back": Tendon(self,'tendon_length_node_1/calibrate','/tendon_length_node_1/tendon_length', motor_channel=1), 
+                        "left_right": Tendon(self,'tendon_length_node_2/calibrate','/tendon_length_node_2/tendon_length', motor_channel=0)}
         
         self.command_publisher = self.create_publisher(Float64MultiArray, '/joint_group_velocity_controller/commands', 1)
+        self.shape_publisher = self.create_publisher(String, '~/shape', 10)
 
         self.get_logger().info('Tendons initialized.')
 
@@ -126,9 +127,8 @@ class TendonControlNode(Node):
             handle_accepted_callback=self.handle_accepted_callback,
             callback_group=ReentrantCallbackGroup())
 
-        self.create_subscription(Float64MultiArray, '/set_tendon_length/manual', self.set_tendon_length_manual_callback, 3)
+        self.create_subscription(Float64MultiArray, '/set_tendon_length/manual', self.set_tendon_length_manual_callback, 1)
 
-        self.shape_publisher = self.create_publisher(String, '~/shape', 10)
 
 
 
@@ -199,18 +199,16 @@ class TendonControlNode(Node):
 
     def handle_accepted_callback(self, goal_handle):
         with self._goal_lock:
-            # This server only allows one goal at a time
             if self._goal_handle is not None and self._goal_handle.is_active:
-                try:
+                try:                   
                     self._goal_handle.abort()
                 except Exception as ex:
                     self.get_logger().info(f"A: Failed to update goal: {ex}%")
-
             self._goal_handle = goal_handle
 
         self.get_logger().info(f"New goal accepted: {goal_handle.request.to}")
-
         goal_handle.execute()
+
 
 
 

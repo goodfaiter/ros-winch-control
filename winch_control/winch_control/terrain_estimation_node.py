@@ -5,6 +5,7 @@ import numpy as np
 import rclpy
 
 from rclpy.node import Node
+from rclpy.executors import MultiThreadedExecutor
 
 from std_msgs.msg import Float32, String
 from sensor_msgs.msg import Imu
@@ -40,7 +41,7 @@ class TerrainEstimationNode(Node):
 
 
     def __init__(self):
-        super().__init__('tendon_control_node')
+        super().__init__('terrain_estimation_node')
 
         self.slope_estimates = 20*[0]
         self.is_on_slope_hysteresis = Hysteresis(0.15, 0.5)
@@ -54,17 +55,14 @@ class TerrainEstimationNode(Node):
         self.mean_publisher = self.create_publisher(Float32, '~/slope_estimate_mean', rclpy.qos.qos_profile_sensor_data)
         self.can_robot_roll_publisher = self.create_publisher(Float32, '~/can_robot_roll', rclpy.qos.qos_profile_sensor_data)
 
-        self.create_subscription(Imu, '/imu/data', self.imu_callback, 3)
+        self.create_subscription(Imu, '/imu/data', self.imu_callback, 1)
         self.create_subscription(String, '/tendon_controller_node/shape', self.shape_callback, 3)
 
         self.slope_estimation_srv = self.create_service(GetFloat32, '~/get_slope_estimate', self.service_callback)
 
 
-
-
     def shape_callback(self, msg):
-        
-        return
+        self.is_rover = msg.data == "rover"
 
 
     def service_callback(self, request, response):
@@ -106,13 +104,9 @@ class TerrainEstimationNode(Node):
         self.slope_estimates.append(slope)
 
         mean = np.mean(self.slope_estimates)
-        self.mean_publisher.publish(Float32(data=mean))
-
         is_on_slope = self.is_on_slope_hysteresis.update(mean)
         
         var = np.var(self.slope_estimates)
-        self.var_publisher.publish(Float32(data=var))
-
         is_rolling = self.is_rolling_hysteresis.update(var)
         
         if not is_on_slope:
@@ -126,8 +120,9 @@ class TerrainEstimationNode(Node):
                 else:
                     self.can_robot_roll = False
 
+        self.mean_publisher.publish(Float32(data=mean))
+        self.var_publisher.publish(Float32(data=var))
         self.can_robot_roll_publisher.publish(Float32(data=float(self.can_robot_roll)))
-
 
 
 def main(args=None):
@@ -135,8 +130,10 @@ def main(args=None):
 
     terrain_estimation_node = TerrainEstimationNode()
 
+    executor = MultiThreadedExecutor()
+    
     try:
-        rclpy.spin(terrain_estimation_node)
+        rclpy.spin(terrain_estimation_node, executor=executor)
     except KeyboardInterrupt:
         pass
 

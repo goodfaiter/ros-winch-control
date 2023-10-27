@@ -54,12 +54,19 @@ def generate_launch_description():
          )
 
 
+    terrain_estimation_node = Node(
+            package='winch_control',
+            executable='terrain_estimation_node',
+            name='terrain_estimation_node'
+         )
+
     nodes = [
         teleop_node,
         tendon_length_node_1,
         tendon_length_node_2,
-        # tendon_controller_node,
+        tendon_controller_node,
         shape_controller_node,
+        terrain_estimation_node
     ]
 
     return LaunchDescription([
