@@ -51,32 +51,33 @@ class Shape():
     TENDON_LENGTH_LONG_WHEN_OPENEND_IN_METERS=2.8
     TENDON_LENGTH_SHORT_WHEN_OPENEND_IN_METERS=1.35
 
-    tendon_front_back_lengths = []
-    tendon_left_right_lengths = []
+    tendon_lengths = {"front_back": [],
+                      "left_right": []}
 
 class Sphere(Shape):
     def __init__(self):
         super().__init__()
-        self.tendon_front_back_lengths = [self.TENDON_LENGTH_WHEN_CLOSING_IN_METERS, self.TENDON_LENGTH_WHEN_CLOSED_IN_METERS]
-        self.tendon_left_right_lengths = [self.TENDON_LENGTH_WHEN_CLOSING_IN_METERS, self.TENDON_LENGTH_WHEN_CLOSED_IN_METERS]     
+        self.tendon_lengths = {"front_back": [self.TENDON_LENGTH_WHEN_CLOSING_IN_METERS, self.TENDON_LENGTH_WHEN_CLOSED_IN_METERS],
+                               "left_right": [self.TENDON_LENGTH_WHEN_CLOSING_IN_METERS, self.TENDON_LENGTH_WHEN_CLOSED_IN_METERS]}
 
 class Circle(Shape):
     def __init__(self):
         super().__init__()
-        self.tendon_front_back_lengths = [self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS]
-        self.tendon_left_right_lengths = [self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS]
+        self.tendon_lengths = {"front_back": [self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS],
+                               "left_right": [self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS]}
 
 class Rover(Shape):
     def __init__(self):
         super().__init__()
-        self.tendon_front_back_lengths = [self.TENDON_LENGTH_WHEN_CLOSING_IN_METERS, self.TENDON_LENGTH_LONG_WHEN_OPENEND_IN_METERS]
-        self.tendon_left_right_lengths = [self.TENDON_LENGTH_WHEN_CLOSING_IN_METERS, self.TENDON_LENGTH_SHORT_WHEN_OPENEND_IN_METERS]
+        self.tendon_lengths = {"front_back": [self.TENDON_LENGTH_WHEN_CLOSING_IN_METERS, self.TENDON_LENGTH_LONG_WHEN_OPENEND_IN_METERS],
+                               "left_right": [self.TENDON_LENGTH_WHEN_CLOSING_IN_METERS, self.TENDON_LENGTH_SHORT_WHEN_OPENEND_IN_METERS]}
 
 class Calibrate(Shape):
     def __init__(self):
         super().__init__()
-        self.tendon_front_back_lengths = [self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS+0.02, self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS]*2
-        self.tendon_left_right_lengths = [self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS+0.02, self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS]*2
+        self.tendon_lengths = {"front_back": [self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS+0.02, self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS]*2,
+                               "left_right": [self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS+0.02, self.TENDON_LENGTH_WHEN_CIRCLE_IN_METERS]*2}
+
 
 class Tendon():
     def __init__(self, node, calibration_service, length_topic, motor_channel):
@@ -107,8 +108,8 @@ class TendonControlNode(Node):
 
         self.rate = self.create_rate(10)
 
-        self.tendons = {"tendon_front_back": Tendon(self,'tendon_length_node_1/calibrate','/tendon_length_node_1/tendon_length', 1), 
-                        "tendon_left_right": Tendon(self,'tendon_length_node_2/calibrate','/tendon_length_node_2/tendon_length', 0)}
+        self.tendons = {"front_back": Tendon(self,'tendon_length_node_1/calibrate','/tendon_length_node_1/tendon_length', 1), 
+                        "left_right": Tendon(self,'tendon_length_node_2/calibrate','/tendon_length_node_2/tendon_length', 0)}
         
         self.command_publisher = self.create_publisher(Float64MultiArray, '/joint_group_velocity_controller/commands', 1)
 
@@ -159,8 +160,8 @@ class TendonControlNode(Node):
 
     def is_close_to_goal_shape(self, goal_shape, shape, tolerance):
         if goal_shape == "circle" or goal_shape == "sphere" or goal_shape == "rover":
-            if (abs(self.tendons["tendon_front_back"].current_length - shape.tendon_front_back_lengths[-1]) < tolerance and
-                abs(self.tendons["tendon_left_right"].current_length - shape.tendon_left_right_lengths[-1]) < tolerance):
+            if (abs(self.tendons["front_back"].current_length - shape.tendon_lengths["front_back"][-1]) < tolerance and
+                abs(self.tendons["left_right"].current_length - shape.tendon_lengths["left_right"][-1]) < tolerance):
                 self.get_logger().info(f"Shape: {goal_shape}")
                 return True
 
@@ -226,9 +227,9 @@ class TendonControlNode(Node):
 
         if not self.is_close_to_goal_shape(goal_handle.request.to, shape, self.TOLERANCE):
             
-            for index, (desired_tendon_front_back_length, desired_tendon_left_right_length) in enumerate(zip(shape.tendon_front_back_lengths,shape.tendon_left_right_lengths)):
-                self.tendons["tendon_front_back"].desired_length = desired_tendon_front_back_length if desired_tendon_front_back_length > 0.0 else 0.0
-                self.tendons["tendon_left_right"].desired_length = desired_tendon_left_right_length if desired_tendon_left_right_length > 0.0 else 0.0
+            for index, (desired_length_front_back, desired_length_left_right) in enumerate(zip(shape.tendon_lengths["front_back"],shape.tendon_lengths["left_right"])):               
+                self.tendons["front_back"].desired_length = desired_length_front_back if desired_length_front_back > 0.0 else 0.0
+                self.tendons["left_right"].desired_length = desired_length_left_right if desired_length_left_right > 0.0 else 0.0
 
                 while rclpy.ok() : 
 
@@ -241,7 +242,6 @@ class TendonControlNode(Node):
                         break
                 
                     p_gain = 25.0
-
                     command = [0.0, 0.0]
                     for _, tendon in self.tendons.items():
                         command[tendon.motor_channel] = tendon.error * p_gain 
@@ -254,7 +254,7 @@ class TendonControlNode(Node):
                     break
 
                 feedback_msg = Morph.Feedback()
-                feedback_msg.progress = (index+1)/len(shape.tendon_front_back_lengths)*100.0
+                feedback_msg.progress = (index+1)/len(shape.tendon_lengths["front_back"])*100.0
 
                 goal_handle.publish_feedback(feedback_msg)
                 self.get_logger().info(f"Morphing: {feedback_msg.progress}%")
