@@ -55,10 +55,10 @@ class TerrainEstimationNode(Node):
         self.mean_publisher = self.create_publisher(Float32, '~/slope_estimate_mean', rclpy.qos.qos_profile_sensor_data)
         self.can_robot_roll_publisher = self.create_publisher(Float32, '~/can_robot_roll', rclpy.qos.qos_profile_sensor_data)
 
-        self.create_subscription(Imu, '/imu/data', self.imu_callback, 1)
+        self.create_subscription(Imu, '/imu/data', self.imu_callback, qos_profile=rclpy.qos.qos_profile_sensor_data)
         self.create_subscription(String, '/tendon_controller_node/shape', self.shape_callback, 3)
 
-        self.slope_estimation_srv = self.create_service(GetFloat32, '~/get_slope_estimate', self.service_callback)
+        self.slope_estimation_srv = self.create_service(GetFloat32, '~/can_robot_roll', self.service_callback)
 
 
     def shape_callback(self, msg):
@@ -66,8 +66,8 @@ class TerrainEstimationNode(Node):
 
 
     def service_callback(self, request, response):
-        self.response.data=float(self.can_robot_roll)
-        
+        response.data=float(self.can_robot_roll)
+        return response
 
     def get_imu_transform(self):
 
