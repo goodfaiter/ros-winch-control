@@ -3,9 +3,10 @@ import threading
 import math
 import numpy as np
 import rclpy
+import time
 
 from rclpy.executors import MultiThreadedExecutor
-from rclpy.callback_groups import ReentrantCallbackGroup
+from rclpy.callback_groups import ReentrantCallbackGroup, MutuallyExclusiveCallbackGroup
 
 from rclpy.action import ActionServer
 from rclpy.action import ActionServer, CancelResponse, GoalResponse
@@ -90,7 +91,7 @@ class Tendon():
         self.client = node.create_client(SetFloat32, calibration_service)
         self.client_future = []
 
-        self.subscriber = node.create_subscription(Float32, length_topic, self.callback, 1)
+        self.subscriber = node.create_subscription(Float32, length_topic, self.callback, qos_profile=rclpy.qos.qos_profile_sensor_data, callback_group=MutuallyExclusiveCallbackGroup())
 
     def callback(self, msg):
         self.current_length = msg.data
@@ -106,8 +107,6 @@ class TendonControlNode(Node):
     def __init__(self):
         super().__init__('tendon_control_node')
 
-        self.rate = self.create_rate(10)
-
         self.tendons = {"front_back": Tendon(self,'tendon_length_node_1/calibrate','/tendon_length_node_1/tendon_length', motor_channel=1), 
                         "left_right": Tendon(self,'tendon_length_node_2/calibrate','/tendon_length_node_2/tendon_length', motor_channel=0)}
         
@@ -115,6 +114,8 @@ class TendonControlNode(Node):
         self.shape_publisher = self.create_publisher(String, '~/shape', 10)
 
         self.get_logger().info('Tendons initialized.')
+
+        reentrant_callback_group = ReentrantCallbackGroup()
 
         self._goal_handle = None
         self._goal_lock = threading.Lock()
@@ -125,11 +126,9 @@ class TendonControlNode(Node):
             execute_callback=self.execute_callback,
             goal_callback=self.goal_callback,
             handle_accepted_callback=self.handle_accepted_callback,
-            callback_group=ReentrantCallbackGroup())
+            callback_group=reentrant_callback_group)
 
-        self.create_subscription(Float64MultiArray, '/set_tendon_length/manual', self.set_tendon_length_manual_callback, 1)
-
-
+        self.create_subscription(Float64MultiArray, '/set_tendon_length/manual', self.set_tendon_length_manual_callback, qos_profile=rclpy.qos.qos_profile_sensor_data, callback_group=reentrant_callback_group)
 
 
     def destroy(self):
@@ -143,8 +142,12 @@ class TendonControlNode(Node):
 
 
     def set_tendon_length_manual_callback(self, msg):
-        if self._goal_handle is not None and self._goal_handle.is_active:
-            self._goal_handle.abort()
+        with self._goal_lock:
+            if self._goal_handle is not None and self._goal_handle.is_active:
+                try:
+                    self._goal_handle.abort()
+                except Exception as ex:
+                    self.get_logger().info(f"A: Failed to abort goal: {ex}%")
 
         self.command_publisher.publish(msg)
 
@@ -198,12 +201,14 @@ class TendonControlNode(Node):
 
 
     def handle_accepted_callback(self, goal_handle):
+
         with self._goal_lock:
             if self._goal_handle is not None and self._goal_handle.is_active:
                 try:                   
                     self._goal_handle.abort()
                 except Exception as ex:
-                    self.get_logger().info(f"A: Failed to update goal: {ex}%")
+                    self.get_logger().info(f"B: Failed to abort goal: {ex}%")
+
             self._goal_handle = goal_handle
 
         self.get_logger().info(f"New goal accepted: {goal_handle.request.to}")
@@ -211,10 +216,8 @@ class TendonControlNode(Node):
 
 
 
-
-
     def execute_callback(self, goal_handle):
-        
+
         shape = self.determine_shape(goal_handle.request.to)
 
         if goal_handle.request.to == Morph.Goal.CALIBRATE:
@@ -236,6 +239,11 @@ class TendonControlNode(Node):
                     if not goal_handle.is_active or goal_handle.is_cancel_requested:
                         break
 
+                    if self._goal_handle.goal_id != goal_handle.goal_id:
+                        self.get_logger().info(f"Goal handle mismatch, aborted: {self._goal_handle.goal_id} vs. {goal_handle.goal_id}")
+                        goal_handle.abort()
+                        return result
+
                     if self.is_close_to_setpoint(self.TOLERANCE):
                         break
                 
@@ -246,7 +254,7 @@ class TendonControlNode(Node):
                     command_msg = Float64MultiArray(data=command)
                     self.command_publisher.publish(command_msg)
 
-                    self.rate.sleep()
+                    time.sleep(0.1)
 
                 if not goal_handle.is_active or goal_handle.is_cancel_requested:
                     break
