@@ -19,7 +19,6 @@ from tf2_ros.transform_listener import TransformListener
 from tf2_geometry_msgs.tf2_geometry_msgs import do_transform_vector3
 
 
-
 class Hysteresis:
     def __init__(self, low_threshold, high_threshold):
         if low_threshold >= high_threshold:
@@ -137,7 +136,6 @@ def main(args=None):
     except KeyboardInterrupt:
         pass
 
-    terrain_estimation_node.destroy()
     rclpy.try_shutdown()
 
 if __name__ == '__main__':
