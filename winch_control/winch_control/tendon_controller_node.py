@@ -217,14 +217,16 @@ class TendonControlNode(Node):
 
 
     def execute_callback(self, goal_handle):
+        
+        self.shape_publisher.publish(String(data=Morph.Goal.MORPHING))
+
+        result = Morph.Result()
+        result.shape = Morph.Goal.UNKNOWN
 
         shape = self.determine_shape(goal_handle.request.to)
 
         if goal_handle.request.to == Morph.Goal.CALIBRATE:
             self.calibrate_tendons()
-
-        result = Morph.Result()
-        result.shape = Morph.Goal.UNKNOWN
 
         if not self.is_close_to_goal_shape(goal_handle.request.to, shape, self.TOLERANCE):
             
@@ -241,6 +243,7 @@ class TendonControlNode(Node):
 
                     if self._goal_handle.goal_id != goal_handle.goal_id:
                         self.get_logger().info(f"Goal handle mismatch, aborted: {self._goal_handle.goal_id} vs. {goal_handle.goal_id}")
+                        self.shape_publisher.publish(String(data=result.shape))
                         goal_handle.abort()
                         return result
 
@@ -270,8 +273,6 @@ class TendonControlNode(Node):
 
         if goal_handle.is_active and not goal_handle.is_cancel_requested:
             result.shape = goal_handle.request.to
-            self.shape_publisher.publish(String(data=goal_handle.request.to))
-
             try:
                 goal_handle.succeed()
             except Exception as ex:
@@ -279,6 +280,8 @@ class TendonControlNode(Node):
 
         elif goal_handle.is_cancel_requested:
                 goal_handle.canceled()
+
+        self.shape_publisher.publish(String(data=result.shape))
 
         return result
 

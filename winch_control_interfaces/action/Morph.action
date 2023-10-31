@@ -4,6 +4,7 @@ string CALIBRATE="calibrate"
 string ROVER="rover"
 string SPHERE="sphere"
 string CIRCLE="circle"
+string MORPHING="morphing"
 string UNKNOWN="unknown"
 
 # Request

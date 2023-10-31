@@ -11,6 +11,7 @@ from std_msgs.msg import Float32, String
 from sensor_msgs.msg import Imu
 from geometry_msgs.msg import Vector3Stamped
 from winch_control_interfaces.srv import GetFloat32
+from winch_control_interfaces.action import Morph
 
 from tf2_ros import TransformException
 from tf2_ros.buffer import Buffer
@@ -46,6 +47,7 @@ class TerrainEstimationNode(Node):
         self.is_on_slope_hysteresis = Hysteresis(0.15, 0.5)
         self.is_rolling_hysteresis = Hysteresis(0.05, 0.1)
         self.is_rover = False
+        self.is_morphing = False
         self.can_robot_roll = False
 
         self.imu_transform = self.get_imu_transform()
@@ -61,7 +63,8 @@ class TerrainEstimationNode(Node):
 
 
     def shape_callback(self, msg):
-        self.is_rover = msg.data == "rover"
+        self.is_rover = msg.data == Morph.Goal.ROVER
+        self.is_morphing = msg.data == Morph.Goal.MORPHING
 
 
     def service_callback(self, request, response):
@@ -108,16 +111,17 @@ class TerrainEstimationNode(Node):
         var = np.var(self.slope_estimates)
         is_rolling = self.is_rolling_hysteresis.update(var)
         
-        if not is_on_slope:
-            self.can_robot_roll = False
-        else: # is_on_slope                        
-            if self.is_rover:
-                self.can_robot_roll = True
-            else: # not is_rover
-                if is_rolling:
+        if not self.is_morphing:
+            if not is_on_slope:
+                self.can_robot_roll = False
+            else: # is_on_slope
+                if self.is_rover:
                     self.can_robot_roll = True
-                else:
-                    self.can_robot_roll = False
+                else: # not is_rover
+                    if is_rolling:
+                        self.can_robot_roll = True
+                    else:
+                        self.can_robot_roll = False
 
         self.mean_publisher.publish(Float32(data=mean))
         self.var_publisher.publish(Float32(data=var))
