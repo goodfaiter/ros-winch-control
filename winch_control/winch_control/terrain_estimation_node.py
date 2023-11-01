@@ -64,8 +64,8 @@ class TerrainEstimationNode(Node):
 
     def shape_callback(self, msg):
         self.is_rover = msg.data == Morph.Goal.ROVER
-        self.is_morphing = msg.data == Morph.Goal.MORPHING
-
+        if not msg.data == Morph.Goal.UNKNOWN:
+            self.is_morphing = msg.data == Morph.Goal.MORPHING
 
     def service_callback(self, request, response):
         response.data=float(self.can_robot_roll)
