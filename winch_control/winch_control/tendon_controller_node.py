@@ -243,7 +243,7 @@ class TendonControlNode(Node):
 
                     if self._goal_handle.goal_id != goal_handle.goal_id:
                         self.get_logger().info(f"Goal handle mismatch, aborted: {self._goal_handle.goal_id} vs. {goal_handle.goal_id}")
-                        self.shape_publisher.publish(String(data=result.shape))
+                        # self.shape_publisher.publish(String(data=result.shape))
                         goal_handle.abort()
                         return result
 
@@ -275,13 +275,12 @@ class TendonControlNode(Node):
             result.shape = goal_handle.request.to
             try:
                 goal_handle.succeed()
+                self.shape_publisher.publish(String(data=result.shape))
             except Exception as ex:
                 self.get_logger().info(f"B: Failed to update goal: {ex}%")
 
         elif goal_handle.is_cancel_requested:
                 goal_handle.canceled()
-
-        self.shape_publisher.publish(String(data=result.shape))
 
         return result
 
