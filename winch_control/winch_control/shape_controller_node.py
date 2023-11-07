@@ -14,6 +14,8 @@ class NoodleInterfaceNode(Node):
 
     def __init__(self):
         super().__init__('noodle_interface_node')
+        self.publish_zero_command = True
+
         self.subscription = self.create_subscription(Joy, 'joy', self.listener_callback, 10)
         self.subscription
         self.publisher = self.create_publisher(Float64MultiArray, '/set_tendon_length/manual', 10)
@@ -65,6 +67,7 @@ class NoodleInterfaceNode(Node):
                 self.send_goal(Morph.Goal.SPHERE)
             elif msg_in.buttons[O]: 
                 self.send_goal(Morph.Goal.CIRCLE)
+            self.publish_zero_command = False
 
         elif msg_in.buttons[X] or msg_in.buttons[1] or msg_in.buttons[3] or msg_in.buttons[Δ] or msg_in.axes[6] or msg_in.axes[7]:
             cmd_1_close = -1.0
@@ -91,12 +94,12 @@ class NoodleInterfaceNode(Node):
             msg_out = Float64MultiArray()
             msg_out.data = [cmd_1, cmd_2]
             self.publisher.publish(msg_out)
+            self.publish_zero_command = True
 
-        elif not msg_in.buttons[L1]:
+        elif self.publish_zero_command:
             msg_out = Float64MultiArray()
             msg_out.data = [0.0, 0.0]
             self.publisher.publish(msg_out)
-
 
 
 def main(args=None):
