@@ -83,7 +83,7 @@ class TerrainEstimationNode(Node):
                 to_frame_rel,
                 from_frame_rel,
                 rclpy.time.Time(),
-                timeout=rclpy.duration.Duration(seconds=10.0))
+                timeout=rclpy.duration.Duration(seconds=60.0))
             return transform
 
         except TransformException as ex:
