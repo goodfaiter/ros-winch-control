@@ -43,9 +43,9 @@ class TerrainEstimationNode(Node):
     def __init__(self):
         super().__init__('terrain_estimation_node')
 
-        self.slope_estimates = 20*[0]
-        self.is_on_slope_hysteresis = Hysteresis(0.15, 0.5)
-        self.is_rolling_hysteresis = Hysteresis(0.05, 0.1)
+        self.slope_estimates = 100*[0]
+        self.is_on_slope_hysteresis = Hysteresis(0.2, 0.5)
+        self.is_rolling_hysteresis = Hysteresis(0.025, 0.3)
         self.is_rover = False
         self.is_morphing = False
         self.can_robot_roll = False
