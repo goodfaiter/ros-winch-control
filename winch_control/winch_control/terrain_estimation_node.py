@@ -43,9 +43,9 @@ class TerrainEstimationNode(Node):
     def __init__(self):
         super().__init__('terrain_estimation_node')
 
-        self.slope_estimates = 100*[0]
-        self.is_on_slope_hysteresis = Hysteresis(0.2, 0.5)
-        self.is_rolling_hysteresis = Hysteresis(0.025, 0.3)
+        self.slope_estimates = 75*[0] # 10 samples/second -> 100 means delay is ~10s
+        self.is_on_slope_hysteresis = Hysteresis(0.2, 1.5)
+        self.is_rolling_hysteresis = Hysteresis(0.025, 0.6)
         self.is_rover = False
         self.is_morphing = False
         self.can_robot_roll = False
