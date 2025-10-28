@@ -32,6 +32,7 @@ def generate_launch_description():
             name='tendon_length_node_1',
             parameters=[
                 {'file_path': LaunchConfiguration('tendon1_file_path')},
+                {'direction': -1.0},
                 {'encoder_topic': '/encoder/at_0x42/deg'},
             ]    
          )
@@ -42,6 +43,7 @@ def generate_launch_description():
             name='tendon_length_node_2',
             parameters=[
                 {'file_path': LaunchConfiguration('tendon2_file_path')},
+                {'direction': 1.0},
                 {'encoder_topic': '/encoder/at_0x44/deg'}
             ]
          )

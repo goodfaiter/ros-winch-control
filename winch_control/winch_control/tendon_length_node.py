@@ -19,6 +19,8 @@ class TendonLengthNode(Node):
         self.declare_parameter('encoder_topic', '/encoder/deg')
         self.encoder_topic = self.get_parameter('encoder_topic').value
 
+        self.direction = self.declare_parameter('direction', 1.0).get_parameter_value().double_value
+
         self.reset_srv = self.create_service(Trigger, '~/reset', self.reset_callback)
         self.calibrate_srv = self.create_service(SetFloat32, '~/calibrate', self.calibrate_callback)
 
@@ -76,7 +78,7 @@ class TendonLengthNode(Node):
             drum_diameter=0.01
             drum_circumference=math.pi*drum_diameter
             
-            delta_tendon = drum_circumference * encoder_movement/360.0
+            delta_tendon = drum_circumference * self.direction * encoder_movement/360.0
 
             self.tendon_length -= delta_tendon
 

@@ -81,12 +81,13 @@ class Calibrate(Shape):
 
 
 class Tendon():
-    def __init__(self, node, calibration_service, length_topic, motor_channel):
+    def __init__(self, node, calibration_service, length_topic, motor_channel, direction):
         self.current_length = None
         self.desired_length = None
         self.error = None
 
         self.motor_channel = motor_channel
+        self.direction = direction
 
         self.client = node.create_client(SetFloat32, calibration_service)
         self.client_future = []
@@ -107,8 +108,8 @@ class TendonControlNode(Node):
     def __init__(self):
         super().__init__('tendon_control_node')
 
-        self.tendons = {"front_back": Tendon(self,'tendon_length_node_1/calibrate','/tendon_length_node_1/tendon_length', motor_channel=1), 
-                        "left_right": Tendon(self,'tendon_length_node_2/calibrate','/tendon_length_node_2/tendon_length', motor_channel=0)}
+        self.tendons = {"front_back": Tendon(self,'tendon_length_node_1/calibrate','/tendon_length_node_1/tendon_length', motor_channel=1, direction=-1.0), 
+                        "left_right": Tendon(self,'tendon_length_node_2/calibrate','/tendon_length_node_2/tendon_length', motor_channel=0, direction=1.0)}
         
         self.command_publisher = self.create_publisher(Float64MultiArray, '/joint_group_velocity_controller/commands', 1)
         self.shape_publisher = self.create_publisher(String, '~/shape', 10)
@@ -148,8 +149,11 @@ class TendonControlNode(Node):
                     self._goal_handle.abort()
                 except Exception as ex:
                     self.get_logger().info(f"A: Failed to abort goal: {ex}%")
-
-        self.command_publisher.publish(msg)
+        command = [0.0, 0.0]
+        command[self.tendons['front_back'].motor_channel] = msg.data[0] * self.tendons['front_back'].direction
+        command[self.tendons['left_right'].motor_channel] = msg.data[1] * self.tendons['left_right'].direction
+        command_msg = Float64MultiArray(data=command)
+        self.command_publisher.publish(command_msg)
 
 
     def update_errors(self):
@@ -253,7 +257,7 @@ class TendonControlNode(Node):
                     p_gain = 25.0
                     command = [0.0, 0.0]
                     for _, tendon in self.tendons.items():
-                        command[tendon.motor_channel] = tendon.error * p_gain 
+                        command[tendon.motor_channel] = tendon.direction * tendon.error * p_gain 
                     command_msg = Float64MultiArray(data=command)
                     self.command_publisher.publish(command_msg)
 
