@@ -61,6 +61,8 @@ class NoodleInterfaceNode(Node):
         if msg_in.buttons[L1]: 
             if msg_in.buttons[L2] and msg_in.buttons[O]:
                 self.send_goal(Morph.Goal.CALIBRATE)
+            elif msg_in.buttons[L2] and msg_in.buttons[Δ]:
+                self.send_goal(Morph.Goal.NARROW)
             elif msg_in.buttons[Δ]: 
                 self.send_goal(Morph.Goal.ROVER)
             elif msg_in.buttons[X]: 
@@ -78,7 +80,7 @@ class NoodleInterfaceNode(Node):
             if msg_in.buttons[X]:
                 cmd_1 = cmd_1_close
                 cmd_2 = cmd_2_close
-            elif msg_in.buttons[1]:
+            elif msg_in.buttons[O]:
                 cmd_1 = cmd_1_open
                 cmd_2 = cmd_2_close            
             elif msg_in.buttons[3]:
@@ -88,8 +90,8 @@ class NoodleInterfaceNode(Node):
                 cmd_1 = cmd_1_open
                 cmd_2 = cmd_2_open  
             else: 
-                cmd_1 = msg_in.axes[6]
-                cmd_2 = msg_in.axes[7]   
+                cmd_1 = msg_in.axes[7]
+                cmd_2 = msg_in.axes[6]   
 
             msg_out = Float64MultiArray()
             msg_out.data = [cmd_1, cmd_2]
